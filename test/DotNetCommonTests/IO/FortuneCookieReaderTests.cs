@@ -31,11 +31,4 @@ public class FortuneCookieReaderTests
 
         CollectionAssert.AreEqual(new[] { "first", "second" }, reader.Fortunes);
     }
-
-    [TestMethod]
-    public void Random_ReturnsNullWhenNoFortunesAreLoaded()
-    {
-        var reader = new FortuneCookieReader();
-        Assert.IsNull(reader.Random());
-    }
 }

@@ -2,6 +2,8 @@
 // Distributed under MIT License: https://opensource.org/licenses/MIT
 // ReSharper disable UnusedMember.Global
 
+using System.Runtime.CompilerServices;
+
 namespace DotNetCommons;
 
 public enum WalkTreeMode
@@ -603,11 +605,52 @@ public static class CommonCollectionExtensions
     /// <summary>
     /// Return all the items in a random order.
     /// </summary>
-    public static IEnumerable<T?> RandomOrder<T>(this IEnumerable<T?> items)
+    public static IEnumerable<T> RandomOrder<T>(
+        this IEnumerable<T> items,
+        bool multiplePasses = false,
+        bool avoidConsecutiveIdentical = false,
+        Random? randomizer = null)
     {
-        var list = items.ToList();
-        while (list.Count > 0)
-            yield return list.ExtractAt(Random.Shared.Next(list.Count));
+        var rnd = randomizer ?? Random.Shared;
+
+        var array = items.ToArray();
+        if (array.Length == 0)
+            yield break;
+
+        var comparer     = EqualityComparer<T>.Default;
+        var hasLastValue = false;
+        T   lastValue    = default!;
+
+        do
+        {
+            for (var last = array.Length - 1; last >= 0; last--)
+            {
+                var index = rnd.Next(last + 1);
+
+                if (avoidConsecutiveIdentical &&
+                    hasLastValue &&
+                    last == array.Length - 1 &&
+                    last > 0 &&
+                    comparer.Equals(array[index], lastValue))
+                {
+                    index = (index + Random.Shared.Next(1, last + 1)) % (last + 1);
+                }
+
+                var item = array[index];
+
+                if (index != last)
+                {
+                    array[index] = array[last];
+                    array[last]  = item;
+                }
+
+                lastValue    = item;
+                hasLastValue = true;
+
+                yield return item;
+            }
+            // ReSharper disable once LoopVariableIsNeverChangedInsideLoop
+        } while (multiplePasses);
     }
 
     /// <summary>
@@ -620,16 +663,24 @@ public static class CommonCollectionExtensions
                 yield return item;
     }
 
-    /// <summary>
-    /// Swap position for two items in a list
-    /// </summary>
-    public static bool Swap<T>(this IList<T> list, int pos1, int pos2)
+    /// Swap position for two items in an array
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void Swap<T>(this T[] array, int pos1, int pos2)
     {
-        if (pos1 < 0 || pos2 < 0 || pos1 >= list.Count || pos2 >= list.Count)
-            return false;
+        // ReSharper disable once SwapViaDeconstruction
+        var item = array[pos1];
+        array[pos1] = array[pos2];
+        array[pos2] = item;
+    }
 
-        (list[pos1], list[pos2]) = (list[pos2], list[pos1]);
-        return true;
+    /// Swap position for two items in a list
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void Swap<T>(this IList<T> list, int pos1, int pos2)
+    {
+        // ReSharper disable once SwapViaDeconstruction
+        var item = list[pos1];
+        list[pos1] = list[pos2];
+        list[pos2] = item;
     }
 
     public static string ToHex(this byte[]? bytes)

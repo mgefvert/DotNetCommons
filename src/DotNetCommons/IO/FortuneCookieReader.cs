@@ -1,16 +1,13 @@
 using System.Text;
-using DotNetCommons.Collections;
 
 namespace DotNetCommons.IO;
 
 public class FortuneCookieReader
 {
-    public DrawList<string> DrawList { get; } = new();
     public List<string> Fortunes { get; } = [];
 
     public void Clear()
     {
-        DrawList.Clear();
         Fortunes.Clear();
     }
 
@@ -44,16 +41,5 @@ public class FortuneCookieReader
         var value = fortune.ToString().TrimEnd();
         if (!string.IsNullOrWhiteSpace(value))
             Fortunes.Add(value);
-    }
-
-    public string? Random()
-    {
-        if (Fortunes.IsEmpty())
-            return null;
-
-        if (DrawList.Count() == 0)
-            DrawList.Seed(Fortunes);
-
-        return DrawList.Draw();
     }
 }

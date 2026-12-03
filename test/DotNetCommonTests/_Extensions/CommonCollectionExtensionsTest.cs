@@ -407,6 +407,91 @@ public class CommonCollectionExtensionsTest
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TestRandomOrder_EmptySource(bool multiplePasses)
+    {
+        var result = Array.Empty<int>().RandomOrder(multiplePasses).Take(1).ToArray();
+
+        CollectionAssert.AreEqual(Array.Empty<int>(), result);
+    }
+
+    [TestMethod]
+    public void TestRandomOrder_SinglePassPreservesItemsAndSourceOrder()
+    {
+        string?[] original = ["A", null, "B", "A", null];
+        var source = original.ToArray();
+
+        var result = source.RandomOrder().Take(original.Length + 1).ToArray();
+
+        CollectionAssert.AreEquivalent(original, result);
+        CollectionAssert.AreEqual(original, source);
+    }
+
+    [TestMethod]
+    public void TestRandomOrder_SameSeedProducesSameOrder()
+    {
+        var source = Enumerable.Range(1, 12);
+
+        // ReSharper disable PossibleMultipleEnumeration
+        var first = source.RandomOrder(randomizer: new Random(42)).ToArray();
+        var second = source.RandomOrder(randomizer: new Random(42)).ToArray();
+        // ReSharper restore PossibleMultipleEnumeration
+
+        CollectionAssert.AreEqual(first, second);
+    }
+
+    [TestMethod]
+    public void TestRandomOrder_MultiplePassesPreserveItemsInEachPass()
+    {
+        int[] source = [1, 2, 2, 3];
+        const int passCount = 3;
+
+        var passes = source.RandomOrder(multiplePasses: true, randomizer: new Random(42))
+            .Take(passCount * source.Length)
+            .Chunk(source.Length)
+            .ToArray();
+
+        Assert.AreEqual(passCount, passes.Length);
+        foreach (var pass in passes)
+            CollectionAssert.AreEquivalent(source, pass);
+    }
+
+    [TestMethod]
+    public void TestRandomOrder_SingleItemRepeatsWhenAvoidingConsecutiveIdenticalItems()
+    {
+        int[] source = [7];
+
+        var result = source.RandomOrder(multiplePasses: true, avoidConsecutiveIdentical: true)
+            .Take(3)
+            .ToArray();
+
+        CollectionAssert.AreEqual(new[] { 7, 7, 7 }, result);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TestRandomOrder_ConsecutiveIdenticalItemsAtPassBoundary(bool avoidConsecutiveIdentical)
+    {
+        string?[] source = ["A", null];
+
+        var result = source.RandomOrder(multiplePasses: true, avoidConsecutiveIdentical: avoidConsecutiveIdentical,
+                randomizer: new FirstIndexRandom())
+            .Take(4)
+            .ToArray();
+
+        // The first index holds null at the start of the second pass.
+        string?[] expected = avoidConsecutiveIdentical ? ["A", null, "A", null] : ["A", null, null, "A"];
+        CollectionAssert.AreEqual(expected, result);
+    }
+
+    private sealed class FirstIndexRandom : Random
+    {
+        public override int Next(int maxValue) => 0;
+    }
+
+    [TestMethod]
     public void TestRepeat()
     {
         var list = new[] { 1, 2, 3 };
@@ -432,28 +517,28 @@ public class CommonCollectionExtensionsTest
     public void TestSwap()
     {
         var list = new[] { 1, 2, 3, 4, 5 };
-        Assert.IsTrue(list.Swap(0, 1));
+        list.Swap(0, 1);
         Assert.AreEqual("2,1,3,4,5", string.Join(",", list));
 
         list = [1, 2, 3, 4, 5];
-        Assert.IsTrue(list.Swap(1, 2));
+        list.Swap(1, 2);
         Assert.AreEqual("1,3,2,4,5", string.Join(",", list));
 
         list = [1, 2, 3, 4, 5];
-        Assert.IsTrue(list.Swap(0, 4));
+        list.Swap(0, 4);
         Assert.AreEqual("5,2,3,4,1", string.Join(",", list));
 
         list = [1, 2, 3, 4, 5];
-        Assert.IsTrue(list.Swap(3, 4));
+        list.Swap(3, 4);
         Assert.AreEqual("1,2,3,5,4", string.Join(",", list));
+    }
 
-        list = [1, 2, 3, 4, 5];
-        Assert.IsFalse(list.Swap(-1, 0));
-        Assert.AreEqual("1,2,3,4,5", string.Join(",", list));
-
-        list = [1, 2, 3, 4, 5];
-        Assert.IsFalse(list.Swap(0, 5));
-        Assert.AreEqual("1,2,3,4,5", string.Join(",", list));
+    [TestMethod]
+    public void TestSwapThrows()
+    {
+        var list = new[] { 1, 2, 3, 4, 5 };
+        Assert.ThrowsExactly<IndexOutOfRangeException>(() => list.Swap(-1, 0));
+        Assert.ThrowsExactly<IndexOutOfRangeException>(() => list.Swap(0, 5));
     }
 
     [TestMethod]
