@@ -1,4 +1,4 @@
-﻿namespace DotNetCommonTests.Commands;
+﻿namespace DotNetCommonTests.Console.Commands;
 
 public class TestReporter : List<string>
 {

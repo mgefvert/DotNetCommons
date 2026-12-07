@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 
-namespace DotNetCommons.Sys;
+namespace DotNetCommons.ClockJobs;
 
 public enum ClockSchedule
 {

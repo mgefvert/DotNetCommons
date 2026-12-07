@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using DotNetCommons.Sys;
+using DotNetCommons.Commands;
 
-namespace DotNetCommonTests.Sys;
+namespace DotNetCommonTests.Console.Commands;
 
 public class Options
 {

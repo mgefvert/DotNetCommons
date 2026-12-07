@@ -1,23 +1,22 @@
-# commons CLI project context
+# commons (CLI)
 
-## Purpose
+## Purpose and boundaries
 
-The `commons` executable is an internal maintenance/data-import CLI targeting `net10.0`. It composes `DotNetCommons.Console` command actions and logging, Services, SqlData, MySQL EF Core, BCrypt, and CsvHelper. It is a consumer/tool, not a reusable library.
+The owner's internal maintenance CLI: imports geo and IP reference data into the `DotNetCommons.SqlData` database
+(`import geo all|areacodes|countries|zip`, `import ip`; `lookup ip` and `test ip` query it), plus `gen pw` and `dev clean`. Routes are space-separated words. A consumer of the libraries, not
+a library. It may use third-party packages (BCrypt, CsvHelper, MySQL EF provider) that the libraries can't.
 
-## Commands and flow
+## Decisions
 
-- `Program.cs` loads `appsettings.json`, configures common console logging and DI, captures the current `Invocation`, resolves MySQL login paths through `MySqlCnfReader`, registers attributed commands, and executes the selected route.
-- `dev-clean` cleans development artifacts; `gen-pw` generates password material.
-- `import-geo-*` imports countries, area codes, and ZIP data; `import-geo-all` orchestrates them.
-- `import-ip` imports IP geolocation boundaries; `test-ip` queries the resulting data.
-- `Helper` creates configured CSV readers and downloads/cache source files. Connection-bearing commands share `ConnectionArgs` and require `-c|--connection`.
+- 2026-12-07: `import geo airports` removed along with the airport data.
 
-## Constraints and state
+## Constraints and traps
 
-- Commands can download external datasets and mutate a configured MySQL database. Verify the selected login path/database before running imports; never treat imports as harmless tests.
-- `appsettings.json` is copied to output and may describe external sources/settings. Do not commit secrets.
-- Initial scan: 2026-08-23; no work is in progress. Full no-restore verification was blocked because this project's asset file is absent locally.
+- **Imports download external datasets and overwrite tables in the target MySQL database.** Never run an import to
+  "test" something. Ask first, and double-check the `-c|--connection` login path.
+- MySQL credentials come from `mysql_config_editor` login paths, read via core's `MySqlCnfReader`. Keep
+  credentials out of `appsettings.json`.
 
-## Verification
+## Testing
 
-After restore, build `DotNetCommons/commons/commons.csproj`; exercise help or a non-destructive command before database imports. There is no dedicated automated test project.
+No automated tests. Safe smoke test: build, then run with no arguments, which prints the command list. `test ip` calls an external IP service but writes nothing.

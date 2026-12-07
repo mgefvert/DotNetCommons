@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace DotNetCommons.Sys;
+namespace DotNetCommons.ClockJobs;
 
 /// Represents the context for a job execution, providing necessary dependencies
 /// and configurations such as service provider, logging interface, and cancellation token.

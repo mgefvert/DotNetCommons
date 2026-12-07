@@ -1,21 +1,25 @@
-# DotNetCommons.Web project context
+# DotNetCommons.Web
 
-## Purpose
+## Purpose and boundaries
 
-ASP.NET Core helpers targeting `net10.0`, using the `Microsoft.AspNetCore.App` shared framework and referencing core `DotNetCommons` and `DotNetCommons.Text` (for `Wildcards`). The former, unused reference to `DotNetCommons.EF` was removed on 2026-12-07. Tests live in `test/DotNetCommonTests.Web`.
+ASP.NET Core helpers: a mutable HTML element model with parser (`Elements/`), tag helpers, paginator, menus, view
+rendering to string, and middleware (request logging, IP banning, breakpoints). Blazor components go in
+`DotNetCommons.Blazor`, not here.
 
-## Main components
+## Decisions
 
-- `Elements` is a small mutable HTML DOM: nodes, elements, attributes, text/comment nodes, tag factories, parsing, rendering/escaping, and `AppTagHelper` integration.
-- `Html` contains pagination, menus, JSON debugging, Gravatar URLs, newline-to-`br`, color/CSS conversion, and light/dark color helpers.
-- `ControllerExtensions.RenderViewAsync` renders MVC views to strings.
-- Middleware covers request logging, IP scoring/banning, and debugger breakpoints. `HttpStatusException` carries an HTTP status, and `SiteMapAttribute` marks endpoints for sitemap metadata.
+- 2026-12-07: the reference to `DotNetCommons.EF` was removed. It was unused, and only pulled core in transitively.
+  Web now references core and Text directly.
 
-## Constraints and known issues
+## Constraints and traps
 
-- HTML mutation methods are fluent and rendering behavior is extensively tested; preserve escaping versus raw/style/script semantics.
-- Initial scan: 2026-08-23; no work is in progress. The project and tests compile in the restored subset.
+- HTML rendering escapes text by default. Raw, style and script content have their own rules, and the tests protect
+  those semantics. Don't loosen escaping.
+- The element-model mutation methods are fluent by design.
+- `Html/HtmlTools` uses `System.Drawing.Color` (lighten/darken, CSS conversion). That's acceptable here (ASP.NET
+  Core context), but it must not move to core.
 
-## Verification
+## Testing
 
-Run `dotnet test DotNetCommons/test/DotNetCommonTests.Web/DotNetCommonTests.Web.csproj`. Existing coverage is concentrated on the HTML DOM/parser and paginator; middleware and controller helpers currently have no focused test files.
+`test/DotNetCommonTests.Web` (element model, parser, paginator; Newtonsoft.Json is test-only). Middleware, menus and
+`ControllerExtensions` have no tests.

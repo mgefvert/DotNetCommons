@@ -1,13 +1,13 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using DotNetCommons.Text;
 using System.Reflection;
 using System.Text;
+using DotNetCommons.Text;
 
 // Written by Mats Gefvert
 // Distributed under MIT License: https://opensource.org/licenses/MIT
 // ReSharper disable UnusedMember.Global
 
-namespace DotNetCommons.Sys;
+namespace DotNetCommons.Commands;
 
 /// <summary>
 /// Simple command line parsing class, using an argument object to define properties.

@@ -1,7 +1,6 @@
 ﻿using DotNetCommons.Commands;
-using DotNetCommons.Sys;
 
-namespace DotNetCommonTests.Commands;
+namespace DotNetCommonTests.Console.Commands;
 
 [CommandAction(["command", "one"], "Command one", [])]
 public class CommandOne : CommandAction

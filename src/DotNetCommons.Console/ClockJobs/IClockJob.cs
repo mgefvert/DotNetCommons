@@ -1,4 +1,4 @@
-﻿namespace DotNetCommons.Sys;
+﻿namespace DotNetCommons.ClockJobs;
 
 public interface IClockJob
 {

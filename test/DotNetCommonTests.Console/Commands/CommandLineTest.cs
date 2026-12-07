@@ -1,8 +1,6 @@
-﻿using DotNetCommons.Sys;
+﻿using DotNetCommons.Commands;
 
-using DotNetCommons.Commands;
-
-namespace DotNetCommonTests.Sys;
+namespace DotNetCommonTests.Console.Commands;
 
 [TestClass]
 public class CommandLineTest

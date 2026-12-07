@@ -1,6 +1,6 @@
-using DotNetCommons.IO;
+using DotNetCommons.Text.Misc;
 
-namespace DotNetCommonTests.IO;
+namespace DotNetCommonTests.Text.Misc;
 
 [TestClass]
 public class FortuneCookieReaderTests

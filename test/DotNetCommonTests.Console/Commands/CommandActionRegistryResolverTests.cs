@@ -1,7 +1,7 @@
 ﻿using DotNetCommons.Commands;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace DotNetCommonTests.Commands;
+namespace DotNetCommonTests.Console.Commands;
 
 // Very specific test class that ensures that commands must resolve cleanly and not short-circuit each other
 

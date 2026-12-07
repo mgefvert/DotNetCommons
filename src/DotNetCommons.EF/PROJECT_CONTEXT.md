@@ -1,26 +1,28 @@
-# DotNetCommons.EF project context
+# DotNetCommons.EF
 
-## Purpose
+## Purpose and boundaries
 
-Reusable Entity Framework Core patterns targeting `net10.0`. The project references the core `DotNetCommons` assembly and Microsoft EF Core abstractions. Tests live in `test/DotNetCommonTests.EF`.
+Provider-neutral EF Core patterns: CRUD operations, `[Patch]`-based partial updates, data seeding, `DbConcurrentList`,
+`DateOnly` conversion, Markdown test-data reading. Provider-specific (MySQL) setup belongs in consumers.
 
-## Main components
+## Decisions
 
-- `ObjectManagement/Patch` reflects `[Patch]` properties and updates scalar objects or keyed collections. `PatchMode` controls whether collection members may be created or removed; `IValidation` supplies validation hooks.
-- `EfCore/CrudOperations` is the current configurable CRUD implementation. It provides create/get/list/update/delete flows with selectors, patching, access checks, query shaping, and cancellation.
-- `ICrudService` and `CrudService` are obsolete compatibility APIs. Do not use them for new work; Web still consumes the interface.
-- `DbSetExtensions` supports seeding and expression-based property lookup/collection predicates.
-- `DbConcurrentList` caches database-backed keyed records and coordinates asynchronous get-or-add; the discriminator type selects cache partitions.
-- `EfDateOnlyConverter` maps `DateOnly` for EF.
-- `DataSeeder` discovers `IReferenceSeeder`/`ITestSeeder` implementations on a context; `DbContextSeeder` supports database creation and enum-to-reference-table records.
-- `TestDataReader` loads tabular Markdown test data and maps it to objects.
+- `EfCore/CrudOperations` is the current CRUD API. `ICrudService`/`CrudService` are `[Obsolete]`, parked in `_Obsolete/`
+  (namespace `DotNetCommons.EF._Obsolete` since 2026-12-07, which is source-breaking for callers), with no remaining
+  in-repo consumers. Delete them once external projects have migrated.
 
-## Constraints and state
+## Constraints and traps
 
-- Keep database operations provider-neutral here; MySQL-specific setup belongs in consumers.
-- Reflection-based patching depends on explicit attributes and keys. Preserve partial-update semantics and test null/create/remove cases.
-- Initial scan: 2026-08-23; no work is in progress. A no-restore solution build compiled this project and its tests successfully.
+- `ObjectManagement/Patch` only touches properties marked `[Patch]`, and matches collection members by key.
+  `PatchMode` decides whether members can be created or removed. Preserve these semantics, and test the null,
+  create and remove cases when changing them.
 
-## Verification
+## Testing
 
-Run `dotnet test DotNetCommons/test/DotNetCommonTests.EF/DotNetCommonTests.EF.csproj` after changes. Current tests cover patch behavior and Markdown test-data reading; add focused tests for new EF helpers.
+`test/DotNetCommonTests.EF` (patching, `TestDataReader` with Markdown fixtures under `TestData/`). No coverage yet for
+`CrudOperations`, seeding, `DbSetExtensions` or `DbConcurrentList`.
+
+## Open questions
+
+- 2026-12-07: the owner considers this package half-realized and intends to rework it. Direction undecided; ask
+  before large changes. `TestDataReader` may belong with seeding; the Services job queue might move here.

@@ -2,7 +2,7 @@
 // Distributed under MIT License: https://opensource.org/licenses/MIT
 // ReSharper disable UnusedMember.Global
 
-namespace DotNetCommons.Sys;
+namespace DotNetCommons.Commands;
 
 /// <summary>
 /// Define short and long options for a given property. Long options are expressed as "--long", short

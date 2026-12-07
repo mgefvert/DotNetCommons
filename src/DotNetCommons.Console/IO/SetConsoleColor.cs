@@ -1,6 +1,6 @@
 ﻿// ReSharper disable UnusedMember.Global
 
-namespace DotNetCommons.Sys;
+namespace DotNetCommons.IO;
 
 /// <summary>
 /// Utility function to quickly set a console color and then restore it when it's disposed.

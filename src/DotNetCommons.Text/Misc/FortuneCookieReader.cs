@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace DotNetCommons.IO;
+namespace DotNetCommons.Text.Misc;
 
 public class FortuneCookieReader
 {

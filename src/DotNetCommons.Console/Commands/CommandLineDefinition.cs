@@ -4,7 +4,7 @@
 // Distributed under MIT License: https://opensource.org/licenses/MIT
 // ReSharper disable UnusedMember.Global
 
-namespace DotNetCommons.Sys;
+namespace DotNetCommons.Commands;
 
 public class CommandLineDefinition
 {

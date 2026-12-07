@@ -2,7 +2,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace DotNetCommonTests.Commands;
+namespace DotNetCommonTests.Console.Commands;
 
 [TestClass]
 public class CommandActionRegistryTests

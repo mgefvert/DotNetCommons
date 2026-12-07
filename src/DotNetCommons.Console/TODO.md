@@ -12,11 +12,11 @@ is console-related:
 | Area | Files | Recommendation |
 |---|---|---|
 | Command actions | `Commands/*` | **Core of this package.** Keep. |
-| Command-line parser | `Sys/CommandLine*` | Keep. It's the engine behind `DotNetCommonsCommandLineParser`. Move it next to `Commands/` (see §3). |
+| Command-line parser | `Commands/CommandLine*` | Keep. It's the engine behind `DotNetCommonsCommandLineParser`. **Done:** merged into `Commands/` and `DotNetCommons.Commands`. |
 | Logging formatter | `Logging/*` | Keep (decided). Clean up per §2. |
-| Console UI | `ScreenMenu`, `SetConsoleColor`, `ProgressBar`, `CtrlBreak`, `ConsoleExtensions.HasConsole` | Keep. |
+| Console UI | `IO/ScreenMenu`, `IO/SetConsoleColor`, `IO/ProgressBar`, `Sys/CtrlBreak`, `ConsoleExtensions.HasConsole` | Keep. |
 | Process spawning | `Sys/Spawn` | Not console-specific and BCL-only. **Consider moving back to core.** |
-| Clock jobs | `Sys/ClockJobRunner*`, `IClockJob` | Not console-specific; it's a hosting/scheduling concern. Consider reworking as an `IHostedService`/`BackgroundService` and moving it to wherever hosting helpers end up (or dropping it in favour of `Microsoft.Extensions.Hosting` + `PeriodicTimer`). |
+| Clock jobs | `ClockJobs/*` | Not console-specific; it's a hosting/scheduling concern. Consider reworking as an `IHostedService`/`BackgroundService` and moving it to wherever hosting helpers end up (or dropping it in favour of `Microsoft.Extensions.Hosting` + `PeriodicTimer`). |
 
 ## 2. Logging (`CommonLogging`, `CommonLoggingFormatter`, `CommonLoggingOptions`)
 
@@ -44,17 +44,16 @@ The formatter is small and plays well with other providers, but:
 
 ## 3. Namespaces
 
-Code currently lives in five namespaces: `DotNetCommons`, `.Sys`, `.Commands`, `.Logging`, `.IO`. Callers need a
-pile of usings to use one package.
+**Mostly done (2026-12-07).** Folders and namespaces now match: `.Commands`, `.Logging`, `.IO`, `.ClockJobs`, `.Sys`, and
+root `DotNetCommons` for `_Extensions/`. Remaining:
 
-- Don't introduce a `DotNetCommons.Console` namespace. It would shadow `System.Console` for every file in a
-  `DotNetCommons.*` namespace (`Console.WriteLine` would resolve to the namespace). That's why `RootNamespace` is
-  set to `DotNetCommons` in the csproj.
-- Suggested target: `DotNetCommons.Commands` (actions, registry, parser: merge `Sys/CommandLine*` into it),
-  `DotNetCommons.Logging` and `DotNetCommons.Terminal` (or `.ConsoleUI`) for menus, colours, progress bar and Ctrl-Break.
-- `Sys` as a namespace name means nothing. Retire it.
-- This is a source-breaking change for consumers (`commons`, `Fleet`, `PlaywrightTesting`, external projects), so
-  do it in one go and note it in release notes.
+- `Sys` (now just `CtrlBreak` and `Spawn`) means nothing as a name. Resolve it together with §1: `CtrlBreak` fits
+  `IO/`, and `Spawn` may go back to core.
+- About 15 files across `commons`, Fleet, Playwright, Console and its tests still have an unused
+  `using DotNetCommons.Sys;` (only `SpawnTest` actually needs it). Find them with `git grep "using DotNetCommons.Sys;"`.
+  They're harmless, but remove them when `Sys` is resolved.
+- Note the namespace moves in release notes. They were source-breaking for external consumers.
+- Never introduce a `DotNetCommons.Console` namespace (see AGENTS.md).
 
 ## 4. Smaller issues
 
@@ -68,7 +67,7 @@ pile of usings to use one package.
 - `CommandActionRegistry` is 766 lines. It handles discovery, routing, parsing, scheduling, hooks and help. Consider
   splitting route resolution and help rendering out.
 - `CtrlBreak` is static global state (`ManualResetEvent`, single hook). Fine for CLIs, but it should be documented as such.
-- Test coverage: `Commands/` and `Sys/CommandLine*`/`Spawn` are covered. Logging, `ProgressBar`, `ScreenMenu`,
+- Test coverage: `Commands/` (including the parser) and `Spawn` are covered. Logging, `ProgressBar`, `ScreenMenu`,
   `CtrlBreak` and `ClockJobRunner` are not.
 
 ## 5. Dependencies

@@ -4,7 +4,7 @@ using DotNetCommons.Commands;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace DotNetCommonTests.Commands;
+namespace DotNetCommonTests.Console.Commands;
 
 [TestClass]
 [DoNotParallelize]
@@ -25,19 +25,19 @@ public class CommandActionAliasTests
         _services = new ServiceCollection().AddSingleton(_reporter).BuildServiceProvider();
         _registry = new CommandActionRegistry(_services);
         _registry.RegisterCommand(typeof(AliasCommand), typeof(OtherCommand));
-        _originalOutput = Console.Out;
-        _originalError = Console.Error;
-        _output = new StringWriter();
-        _error = new StringWriter();
-        Console.SetOut(_output);
-        Console.SetError(_error);
+        _originalOutput = System.Console.Out;
+        _originalError  = System.Console.Error;
+        _output         = new StringWriter();
+        _error          = new StringWriter();
+        System.Console.SetOut(_output);
+        System.Console.SetError(_error);
     }
 
     [TestCleanup]
     public void Cleanup()
     {
-        Console.SetOut(_originalOutput);
-        Console.SetError(_originalError);
+        System.Console.SetOut(_originalOutput);
+        System.Console.SetError(_originalError);
         _output.Dispose();
         _error.Dispose();
         _services.Dispose();

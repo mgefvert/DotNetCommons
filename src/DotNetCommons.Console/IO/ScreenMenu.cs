@@ -1,4 +1,4 @@
-﻿namespace DotNetCommons.Sys;
+﻿namespace DotNetCommons.IO;
 
 public record ScreenMenuResult<T>(ConsoleKey Key, List<T> Items);
 

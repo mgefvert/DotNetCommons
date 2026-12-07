@@ -1,4 +1,4 @@
-namespace DotNetCommons.Sys;
+namespace DotNetCommons.Commands;
 
 /// Settings for a single command-line parse.
 public sealed record CommandLineSettings

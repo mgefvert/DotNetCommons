@@ -4,7 +4,7 @@ using FluentAssertions;
 
 // ReSharper disable UnusedMember.Global
 
-namespace DotNetCommonTests.Sys;
+namespace DotNetCommonTests.Console.Sys;
 
 [TestClass]
 public class SpawnTest
@@ -94,14 +94,14 @@ public class SpawnTest
     //[TestMethod]
     public void Wait_TimeoutAndKillWorks()
     {
-        Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: Starting");
+        System.Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: Starting");
         var spawn = new Spawn(IsLinux ? "bash -c read" : "cmd /c pause");
-        Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: {spawn.Command} {spawn.Parameters}");
+        System.Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: {spawn.Command} {spawn.Parameters}");
         var result = spawn.Start();
 
         for (var i = 0; i < 10; i++)
         {
-            Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: IsRunning = {result.IsRunning}, ExitCode = {result.ExitCode}");
+            System.Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: IsRunning = {result.IsRunning}, ExitCode = {result.ExitCode}");
             if (result.IsRunning)
                 break;
 
@@ -111,12 +111,12 @@ public class SpawnTest
         result.IsRunning.Should().BeTrue();
         result.ExitCode.Should().BeNull();
 
-        Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: Attempting kill");
+        System.Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: Attempting kill");
         result.Kill();
 
         for (var i = 0; i < 10; i++)
         {
-            Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: IsRunning = {result.IsRunning}, ExitCode = {result.ExitCode}");
+            System.Console.WriteLine($"{nameof(Wait_TimeoutAndKillWorks)}: IsRunning = {result.IsRunning}, ExitCode = {result.ExitCode}");
             if (!result.IsRunning)
                 break;
 

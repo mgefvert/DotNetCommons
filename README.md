@@ -8,7 +8,7 @@ adds a few focused integration packages for EF Core, ASP.NET Core, Blazor and th
 | Package | Depends on | Purpose |
 |---|---|---|
 | **DotNetCommons** | BCL only | Core: extension methods, results/errors, collections, temporal and holidays, check digits, numerics, security, synchronization, `CssClassList`. |
-| **DotNetCommons.Text** | Core | Parsing, matching and text formats: Aho-Corasick, wildcards, natural sort, CSV, fixed-width, tokenizer, shunting-yard, log/config parsers. |
+| **DotNetCommons.Text** | Core | Parsing, matching and text formats: Aho-Corasick, wildcards, natural sort, CSV, fixed-width, tokenizer, shunting-yard, log/config parsers, fortune-cookie files. |
 | **DotNetCommons.Console** | Core, Text, Microsoft.Extensions.Logging.Console | Attributed command actions and command-line parsing, a compact console log formatter, console UI helpers (menus, colours, progress bar, Ctrl-Break), process spawning, clock jobs. |
 | **DotNetCommons.EF** | Core, EF Core | Entity Framework Core patterns: CRUD operations, partial updates (patching), data seeding. |
 | **DotNetCommons.Web** | Core, Text, ASP.NET Core | HTML element model and parser, tag helpers, paginator, middleware (request logging, IP banning). |

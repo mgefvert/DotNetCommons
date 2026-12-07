@@ -1,21 +1,13 @@
-# Fleet example context
+# Fleet (example)
 
-## Purpose
+## Purpose and boundaries
 
-A `net10.0` executable demonstration of the `DotNetCommons.Console` `CommandActionRegistry`, DI, async/sync actions, command routing, option models, lifecycle hooks, wildcard selection, logging, and persisted application state. Its assembly name is `fleet`.
+Executable documentation for `DotNetCommons.Console`'s `CommandActionRegistry`: DI-created actions, routing,
+inherited option models (`Args/`), lifecycle hooks, scheduling (`broken arrow` composes other actions), and logging
+through Serilog. Assembly name `fleet`. Keep it readable and representative of recommended command-action usage, and
+update its `README.md` when routes or options change.
 
-## Architecture
+## Constraints and traps
 
-- `Program.cs` configures Serilog through Microsoft logging, registers `UnitStates`, loads `unitStates.json`, registers attributed actions, logs before/after each action, executes, and saves state in `finally`.
-- Actions implement deploy/recall, set/list DEFCON and REDCON, list units, nuclear targeting, and the composite `broken arrow` flow.
-- `UnitArgs`, `UnitValueArgs`, and `NukeArgs` demonstrate inherited command-line option models. `UnitStates.SelectUnits` supports wildcard matching.
-
-## Constraints and state
-
-- This project is executable documentation; keep it readable and representative of recommended command-action usage.
-- Runtime state is written to `unitStates.json` in the working directory.
-- Initial scan: 2026-08-23; no work is in progress. The no-restore solution build compiled this example successfully.
-
-## Verification
-
-Build `DotNetCommons/examples/Fleet/Fleet.csproj`, then exercise a read-only/list route or run command-registry tests in `test/DotNetCommonTests.Console`. Update `README.md` when command routes/options change.
+- Persists state to `unitStates.json` in the working directory (saved in `finally`).
+- Safe to run. List routes (e.g. `list units`) are read-only.

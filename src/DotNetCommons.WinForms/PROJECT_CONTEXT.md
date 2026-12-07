@@ -1,22 +1,19 @@
-# DotNetCommons.WinForms project context
+# DotNetCommons.WinForms
 
-## Purpose
+## Purpose and boundaries
 
-Windows-only WinForms, drawing, and Win32 helpers targeting `net10.0-windows`. Unsafe code is enabled for pixel-buffer operations. Tests live in `test/DotNetCommonTests.WinForms`.
+Windows-only legacy helpers: WinForms controls/extensions, Win32 P/Invoke (`WinApi*`), bitmap utilities (`Graphics/`,
+unsafe code), and Windows service control. **Maintain, don't expand** (owner's decision, 2026-12-07). New
+cross-platform functionality goes elsewhere.
 
-## Main components
+## Constraints and traps
 
-- Form/control helpers: layered alpha forms, app-bar registration, double buffering, row selection, hotkeys, elevation/relaunch, and natural string sorting.
-- Graphics: bitmap creation/crop/resample/fit/cover/thumbnail/stream output, locked `BitmapBuffer` and scan-line pixel/alpha operations, background removal, EXIF read/write/orientation, and native GDI text rendering.
-- Windows services: SCM/service safe-handle-style wrappers for install/open/start/stop/status/config/uninstall flows.
-- `WinApi*` centralizes P/Invoke constants, enums, structs, and functions used by the higher-level wrappers.
+- `NaturalStringComparer` wraps Windows' `StrCmpLogicalW` (Explorer-style sorting). That's intentionally different
+  from `DotNetCommons.Text.NaturalSortComparer`. Don't merge them.
+- Bitmap lock/unlock, GDI handles, service handles and app-bar registration must stay balanced via `Dispose`/unregister paths.
 
-## Constraints and state
+## Testing
 
-- Keep pointer arithmetic, bitmap lock/unlock, GDI handles, service handles, and form registration balanced through `Dispose`/unregister paths.
-- Windows platform behavior and pixel formats are part of the API; avoid assuming cross-platform `System.Drawing` support.
-- Initial scan: 2026-08-23; no work is in progress. Full no-restore verification was blocked because WinForms project assets are absent locally.
-
-## Verification
-
-On Windows, restore and run `dotnet test DotNetCommons/test/DotNetCommonTests.WinForms/DotNetCommonTests.WinForms.csproj`. Current tests cover bitmap buffers/processing and EXIF using an embedded JPEG.
+`test/DotNetCommonTests.WinForms` (Windows only): `BitmapBuffer`, bitmap processing, `ExifImage` using the embedded
+`Graphics/test.jpg`. Dispose images and buffers even on failure. Service control, P/Invoke, app bar, hotkeys and
+elevation are untested.

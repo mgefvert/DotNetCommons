@@ -1,24 +1,23 @@
-# DotNetCommons.PlaywrightTesting project context
+# DotNetCommons.PlaywrightTesting
 
-## Purpose
+## Purpose and boundaries
 
-A custom browser-testing layer over Microsoft Playwright targeting `net10.0`. It references `DotNetCommons.Console` (for `SetConsoleColor`), AsyncEnumerator, and FluentAssertions (unused). See `TODO.md` for the modernisation plan.
+A custom Playwright test runner (`TestRunner`, attributes for setup/teardown/ordering) plus page helpers
+(`PlaywrightPage`, screenshots). **Under review. Read `TODO.md` before changing anything.** Most of it duplicates
+`Microsoft.Playwright.MSTest` and Playwright's own auto-retrying assertions.
 
-## Main components
+## Decisions
 
-- Attributes identify test classes, tests, class/test setup and teardown, and execution order (`First`, `Single`, `Parallel`, `Last`).
-- `PlaywrightSession` owns Playwright/browser lifetime and creates contexts. `PlaywrightContext` owns browser contexts/pages and can run work in new pages or in parallel.
-- `PlaywrightPage` wraps locators/page actions with state assertions, polling/await helpers, navigation, typing/clicking/checking, URL/text checks, and screenshot capture.
-- `TestRunner` discovers attributed public classes by reflection, invokes lifecycle methods, runs parallel tests with a maximum degree of three, and accumulates `TestResult` records.
-- `ScreenShotHelper` normalizes output filenames; `PlaywrightTestingException` reports framework-level failures.
+- 2026-12-07: kept for now because at least one external project depends on the custom runner. Modernisation and
+  eventual replacement are planned in `TODO.md`.
 
-## Constraints and known questions
+## Constraints and traps
 
-- Async-disposable ownership is important: session owns browser, context owns pages, and runner-created instances follow attribute lifecycles.
-- There is no dedicated test project for this library. Add non-browser unit coverage for discovery/lifecycle logic and explicit browser integration coverage for wrappers when changing them.
-- `TestRunner.Run` currently returns `!Results.Any()`, which is false whenever any test result exists, regardless of success. Confirm intended semantics before relying on its Boolean return or changing it.
-- Initial scan: 2026-08-23; no work is in progress. Full no-restore verification was blocked because project assets are absent locally.
+- Ownership chain for async disposal: the session owns the browser, the context owns pages, and runner-created test
+  instances follow the attribute lifecycle.
+- `TestRunner.Run()`'s return value is currently meaningless, and results are collected from parallel tests without
+  locking. See `TODO.md` before relying on either.
 
-## Verification
+## Testing
 
-Restore packages, install the required Playwright browser binaries, then build the project and run a small attributed test assembly against a controlled local site.
+No test project. Verification needs Playwright browser binaries and a controlled local site.

@@ -1,23 +1,42 @@
-# DotNetCommons.Console project context
+# DotNetCommons.Console
 
 ## Purpose and boundaries
 
-CLI, console UI and logging helpers targeting `net10.0`. Split out of core `DotNetCommons` on 2026-12-07 so that core can stay BCL-only. References core, `DotNetCommons.Text`, and `Microsoft.Extensions.DependencyInjection.Abstractions`, `Logging.Abstractions` and `Logging.Console`. Tests live in `test/DotNetCommonTests.Console`.
+Everything for command-line apps. Each folder is its own namespace:
+- `Commands/` (`DotNetCommons.Commands`): attributed command actions plus the command-line parser (`CommandLine*`)
+- `Logging/` (`DotNetCommons.Logging`): the compact console log formatter
+- `IO/` (`DotNetCommons.IO`): console UI (`ScreenMenu`, `SetConsoleColor`, `ProgressBar`)
+- `Sys/` (`DotNetCommons.Sys`): `CtrlBreak`, `Spawn`
+- `ClockJobs/` (`DotNetCommons.ClockJobs`): periodic DI-scoped jobs
+- `_Extensions/` (root `DotNetCommons`): `ConsoleExtensions`
 
-**See `TODO.md`.** The code was moved as-is and needs a coherence pass.
+This is the only package in the core set that pulls in `Microsoft.Extensions.Logging.Console`.
 
-## Namespaces
+**Read `TODO.md` before making structural changes.** There is a planned cleanup covering namespaces, logging, and
+what belongs here.
 
-Unchanged from core: `DotNetCommons.Commands`, `DotNetCommons.Sys`, `DotNetCommons.Logging`, `DotNetCommons.IO` (`ProgressBar`) and `DotNetCommons` (`ConsoleExtensions`). `RootNamespace` is `DotNetCommons`. **Never add a `DotNetCommons.Console` namespace:** it would shadow `System.Console` inside every `DotNetCommons.*` namespace.
+## Decisions
 
-## Main components
+- 2026-12-07: split out of core so core could be BCL-only.
+- 2026-12-07: reorganised by the owner, with namespaces updated to match folders. **Source-breaking:** the parser
+  moved from `DotNetCommons.Sys` to `DotNetCommons.Commands`, `ScreenMenu`/`SetConsoleColor` to `DotNetCommons.IO`,
+  and clock jobs to `DotNetCommons.ClockJobs`.
+- Logging stays in this package (owner's decision). It's used widely and plays well alongside other providers.
+- `RootNamespace` is `DotNetCommons`, and no `DotNetCommons.Console` namespace may exist (see AGENTS.md).
 
-- **Commands:** `CommandAction`, `CommandAction<TArgs>`, `CommandActionAttribute`/`CommandActionAliasAttribute`, and `CommandActionRegistry` provide DI-created, attributed CLI actions. The registry discovers/registers assemblies or commands, resolves routes, parses options, supports default/scheduled commands, and exposes before/after invocation, action and help hooks. `ICommandLineParser` abstracts parsing; `DotNetCommonsCommandLineParser` is the default, built on `Sys/CommandLine*`.
-- **Command-line parser (`Sys/CommandLine*`):** attribute-based option parsing and help-text formatting.
-- **Logging:** `AddCommonConsole()` registers `CommonLoggingFormatter`, a compact coloured console formatter with `CommonLoggingOptions`.
-- **Console UI:** `ScreenMenu<T>`, `SetConsoleColor`, `ProgressBar`, `CtrlBreak`, `ConsoleExtensions.HasConsole`.
-- **Process/scheduling:** `Spawn` (process lifetime and redirected streams; use its async/cancellation paths for long-running processes) and `ClockJobRunner` (periodic DI-scoped jobs).
+## Constraints and traps
 
-## Verification
+- `Commands/CommandLine*` is not legacy. It's the engine behind `DotNetCommonsCommandLineParser`, which
+  `CommandActionRegistry` uses by default (swappable via `ICommandLineParser`).
+- `Sys/Spawn` owns process lifetime and redirected streams. Use its async/cancellation paths for long-running processes.
+- `CtrlBreak` is process-global static state.
 
-Run `dotnet test test/DotNetCommonTests.Console/DotNetCommonTests.Console.csproj`. Commands, the command-line parser and `Spawn` are covered. Logging, `ProgressBar`, `ScreenMenu`, `CtrlBreak` and `ClockJobRunner` are not.
+## Testing
+
+`test/DotNetCommonTests.Console`. Test namespaces are `DotNetCommonTests.Console.*`, which shadows `System.Console`
+inside the test project, so **write `System.Console` explicitly in tests**. Spawn tests start real processes and must
+clean them up. Not covered: the logging formatter, `ProgressBar`, `ScreenMenu`, `CtrlBreak`, `ClockJobRunner`.
+
+## Open questions
+
+See `TODO.md`: whether `Spawn` and `ClockJobRunner` belong here, what to do with `Sys`, and logging cleanup.

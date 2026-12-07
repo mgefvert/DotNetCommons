@@ -1,6 +1,4 @@
-﻿using DotNetCommons.Sys;
-
-namespace DotNetCommons.Commands;
+﻿namespace DotNetCommons.Commands;
 
 /// <summary>
 /// Helper class that uses the CommandLine classes to parse command line arguments.
