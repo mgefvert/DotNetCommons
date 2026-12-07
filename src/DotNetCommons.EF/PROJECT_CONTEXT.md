@@ -1,4 +1,4 @@
-# DotNetCommons.EF
+﻿# DotNetCommons.EF
 
 ## Purpose and boundaries
 
@@ -26,3 +26,7 @@ Provider-neutral EF Core patterns: CRUD operations, `[Patch]`-based partial upda
 
 - 2026-12-07: the owner considers this package half-realized and intends to rework it. Direction undecided; ask
   before large changes. `TestDataReader` may belong with seeding; the Services job queue might move here.
+- 2026-12-07: `EfCore/DbConcurrentList` is untested and wasn't used for the Services event log. Known issues for the
+  rework: it handles a single string key only, its cache uses `CurrentCultureIgnoreCase` (culture-dependent, unlike the
+  DB collation), and it swallows every exception from the insert, not just duplicate-key errors. Services shows a
+  MySQL alternative (`ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`) in `MySqlEventLogStore`.

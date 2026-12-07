@@ -14,7 +14,7 @@ similar reference data. The `commons` CLI imports the source datasets.
 ## Constraints and traps
 
 - **Schema workflow:** `Schema/tables/*.sql` is generated, not hand-written. From this project directory:
-  `mydeploy schema generate -c <login-path> -d sqldata -p Schema -g`; deploy with `mydeploy schema deploy`.
+  `mydeploy schema generate -c <login-path> -d commondata -p Schema -g`; deploy with `mydeploy schema deploy`.
   The export includes every table in the database, so delete files for tables that aren't mapped in
   `SqlDataContext`. Entities don't declare lengths or indexes; the schema is the source of truth for those.
 - MySQL-specific by design. IP lookup stores addresses as `binary(16)` (IPv4 mapped to IPv6), and the Dapper queries

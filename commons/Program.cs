@@ -27,7 +27,7 @@ try
         .AddSingleton<IpifyIntegration>()
         .AddSingleton<MySqlCnfReader>()
         .AddSingleton<ISqlDataService, SqlDataService>()
-        .AddDbContext<SqlDataContext>((svc, options) => ConfigureContext(svc, options, "sqldata"))
+        .AddDbContext<SqlDataContext>((svc, options) => ConfigureContext(svc, options, "commondata"))
         .BuildServiceProvider();
 
     return await new CommandActionRegistry(services)

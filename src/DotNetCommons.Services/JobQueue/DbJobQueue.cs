@@ -11,7 +11,7 @@ public class DbJobQueue
     [Key]
     public long Id { get; set; }
 
-    /// Job ID, links to job_types
+    /// Job type, links to job_types
     [Required]
     public int JobTypeId { get; set; }
 
@@ -31,8 +31,8 @@ public class DbJobQueue
     [Required]
     public DateTime CreatedZ { get; set; }
 
-    /// Job expiration date/time
-    public DateTime? AvailableZ { get; set; }
+    /// Don't start the job sooner than this
+    public DateTime AvailableZ { get; set; }
 
     /// When job was picked up by a worker, NULL if no worker processing
     public DateTime? StartedZ { get; set; }
@@ -40,7 +40,7 @@ public class DbJobQueue
     /// Worker ID that picked it up
     public int? WorkerId { get; set; }
 
-    /// Job expiration date/time
+    /// When the job is reclaimed from the worker if it hasn't been closed
     public DateTime? WorkerExpiresZ { get; set; }
 
     /// Job expiration date/time

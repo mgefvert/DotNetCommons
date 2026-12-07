@@ -11,7 +11,7 @@ public class DbJobArchive
     [Key]
     public long Id { get; set; }
 
-    /// Job ID, links to job_types
+    /// Job type, links to job_types
     [Required]
     public int JobTypeId { get; set; }
 

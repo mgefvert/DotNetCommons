@@ -142,26 +142,46 @@ public class JobQueueService : IJobQueueService
             return result.Error!;
 
         var now = _clock.UtcNow;
-        var n = await _context.JobQueue
-            .Where(j => j.JobTypeId == type.Id && j.WorkerId == null && j.AvailableZ <= now && j.ClosedZ == null)
-            .Where(j => j.JobExpiresZ == null || j.JobExpiresZ > now)
-            .OrderBy(j => j.Priority)
-            .ThenBy(j => j.AvailableZ)
-            .Take(1)
-            .ExecuteUpdateAsync(setter => setter
-                .SetProperty(x => x.WorkerId, workerId)
-                .SetProperty(x => x.StartedZ, now)
-                .SetProperty(x => x.WorkerExpiresZ, now.Add(workerExpires))
-                .SetProperty(x => x.Error, (string?)null)
-            );
 
-        if (n == 0)
-            return Result<DbJobQueue[]>.Ok([]);
+        // Pick a candidate, then claim it by ID with an UPDATE that re-checks it's still unclaimed. That UPDATE is
+        // atomic, so if another worker got there first it affects 0 rows and we try the next candidate. Claiming by
+        // ID also means we return exactly the job we claimed: this worker's earlier jobs keep their workerId (even
+        // after completion), so selecting by workerId would return those too.
+        for (var attempt = 0; attempt < MaxClaimAttempts; attempt++)
+        {
+            var candidateId = await _context.JobQueue
+                .Where(j => j.JobTypeId == type.Id && j.WorkerId == null && j.AvailableZ <= now && j.ClosedZ == null)
+                .Where(j => j.JobExpiresZ == null || j.JobExpiresZ > now)
+                .OrderBy(j => j.Priority)
+                .ThenBy(j => j.AvailableZ)
+                .Select(j => (long?)j.Id)
+                .FirstOrDefaultAsync();
 
-        var jobs = await _context.JobQueue.Where(j => j.JobTypeId == type.Id && j.WorkerId == workerId).ToArrayAsync();
-        _logger.LogInformation("Worker {Worker} ({JobType}) started working on job {JobId}", workerId, type.Name, string.Join(",", jobs.Select(j => j.JobId)));
-        return jobs;
+            if (candidateId == null)
+                return Result<DbJobQueue[]>.Ok([]);
+
+            var n = await _context.JobQueue
+                .Where(j => j.Id == candidateId && j.WorkerId == null && j.ClosedZ == null)
+                .ExecuteUpdateAsync(setter => setter
+                    .SetProperty(x => x.WorkerId, workerId)
+                    .SetProperty(x => x.StartedZ, now)
+                    .SetProperty(x => x.WorkerExpiresZ, now.Add(workerExpires))
+                    .SetProperty(x => x.Error, (string?)null)
+                );
+
+            if (n == 0)
+                continue; // Lost the race for this one.
+
+            var job = await _context.JobQueue.AsNoTracking().SingleAsync(j => j.Id == candidateId);
+            _logger.LogInformation("Worker {Worker} ({JobType}) started working on job {JobId}", workerId, type.Name, job.JobId);
+            return new[] { job };
+        }
+
+        // Heavy contention. Report nothing available; the worker polls again.
+        return Result<DbJobQueue[]>.Ok([]);
     }
+
+    private const int MaxClaimAttempts = 5;
 
     public async Task<Result> CompleteJob(int workerId, string jobId, string? resultJson)
     {
