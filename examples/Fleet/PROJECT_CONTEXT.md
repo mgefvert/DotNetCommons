@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A `net10.0` executable demonstration of the core `CommandActionRegistry`, DI, async/sync actions, command routing, option models, lifecycle hooks, wildcard selection, logging, and persisted application state. Its assembly name is `fleet`.
+A `net10.0` executable demonstration of the `DotNetCommons.Console` `CommandActionRegistry`, DI, async/sync actions, command routing, option models, lifecycle hooks, wildcard selection, logging, and persisted application state. Its assembly name is `fleet`.
 
 ## Architecture
 
@@ -18,4 +18,4 @@ A `net10.0` executable demonstration of the core `CommandActionRegistry`, DI, as
 
 ## Verification
 
-Build `DotNetCommons/examples/Fleet/Fleet.csproj`, then exercise a read-only/list route or run command-registry tests in the core test project. Update `README.md` when command routes/options change.
+Build `DotNetCommons/examples/Fleet/Fleet.csproj`, then exercise a read-only/list route or run command-registry tests in `test/DotNetCommonTests.Console`. Update `README.md` when command routes/options change.

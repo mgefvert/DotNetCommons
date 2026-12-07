@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\DotNetCommons.Base\DotNetCommons.Base.csproj" />
+      <ProjectReference Include="..\DotNetCommons\DotNetCommons.csproj" />
     </ItemGroup>
 
     <ItemGroup>

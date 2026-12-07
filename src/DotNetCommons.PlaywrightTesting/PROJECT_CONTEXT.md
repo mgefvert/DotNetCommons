@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A custom browser-testing layer over Microsoft Playwright targeting `net10.0`. It references core `DotNetCommons`, AsyncEnumerator, and FluentAssertions.
+A custom browser-testing layer over Microsoft Playwright targeting `net10.0`. It references `DotNetCommons.Console` (for `SetConsoleColor`), AsyncEnumerator, and FluentAssertions (unused). See `TODO.md` for the modernisation plan.
 
 ## Main components
 

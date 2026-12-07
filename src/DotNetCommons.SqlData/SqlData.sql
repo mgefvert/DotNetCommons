@@ -1,32 +1,6 @@
-﻿drop table if exists geo_airports;
-drop table if exists geo_area_codes;
+﻿drop table if exists geo_area_codes;
 drop table if exists geo_countries;
 drop table if exists geo_zip_codes;
-
-create table geo_airports
-(
-    id           integer     not null primary key auto_increment,
-    ident        varchar(10) not null,
-    type         varchar(30) not null,
-    icaocode     varchar(10),
-    iatacode     varchar(10),
-    name         varchar(255) not null,
-    latitude     double      not null,
-    longitude    double      not null,
-    elevation    integer,
-    continent    varchar(2)  not null,
-    country      varchar(2)  not null,
-    region       varchar(20),
-    municipality varchar(255),
-    key (ident),
-    key (icaocode),
-    key (iatacode),
-    key (longitude),
-    key (latitude),
-    key (continent),
-    key (country),
-    key (region)
-);
 
 create table geo_area_codes
 (

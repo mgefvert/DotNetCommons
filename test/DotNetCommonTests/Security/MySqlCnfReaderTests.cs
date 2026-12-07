@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using DotNetCommons.Security;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace DotNetCommonTests.Security;
 

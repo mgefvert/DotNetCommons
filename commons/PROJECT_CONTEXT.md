@@ -2,13 +2,13 @@
 
 ## Purpose
 
-The `commons` executable is an internal maintenance/data-import CLI targeting `net10.0`. It composes core command actions, Services, SqlData, MySQL EF Core, BCrypt, and CsvHelper. It is a consumer/tool, not a reusable library.
+The `commons` executable is an internal maintenance/data-import CLI targeting `net10.0`. It composes `DotNetCommons.Console` command actions and logging, Services, SqlData, MySQL EF Core, BCrypt, and CsvHelper. It is a consumer/tool, not a reusable library.
 
 ## Commands and flow
 
 - `Program.cs` loads `appsettings.json`, configures common console logging and DI, captures the current `Invocation`, resolves MySQL login paths through `MySqlCnfReader`, registers attributed commands, and executes the selected route.
 - `dev-clean` cleans development artifacts; `gen-pw` generates password material.
-- `import-geo-*` imports airports, countries, area codes, and ZIP data; `import-geo-all` orchestrates them.
+- `import-geo-*` imports countries, area codes, and ZIP data; `import-geo-all` orchestrates them.
 - `import-ip` imports IP geolocation boundaries; `test-ip` queries the resulting data.
 - `Helper` creates configured CSV readers and downloads/cache source files. Connection-bearing commands share `ConnectionArgs` and require `-c|--connection`.
 
