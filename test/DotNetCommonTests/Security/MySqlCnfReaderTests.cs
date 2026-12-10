@@ -23,7 +23,8 @@ public sealed class MySqlCnfReaderTests
                 aes.Key = key;
                 writer.Write(0);
                 writer.Write(loginKey);
-                foreach (var line in new[] { "[test]", "host = localhost", "user = tester", "password = \"test-only\"" })
+                foreach (var line in new[] { "[test]", "host = localhost", "user = tester", "password = \"test-only\"", "port = 3307",
+                             "[default-port]", "host = 127.0.0.1" })
                 {
                     var bytes = aes.EncryptEcb(Encoding.UTF8.GetBytes(line), PaddingMode.PKCS7);
                     writer.Write(bytes.Length);
@@ -40,6 +41,9 @@ public sealed class MySqlCnfReaderTests
             Assert.AreEqual("localhost", reader.Entries["test"].Host);
             Assert.AreEqual("tester", reader.Entries["test"].User);
             Assert.AreEqual("test-only", reader.Entries["test"].Password);
+            Assert.AreEqual(3307, reader.Entries["test"].Port);
+            Assert.IsNull(reader.Entries["default-port"].Port);
+            StringAssert.Contains(reader.GetConnectionString("test"), "Port=3307");
         }
         finally
         {

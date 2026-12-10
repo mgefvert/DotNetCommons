@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace DotNetCommons.Security;
@@ -10,6 +11,7 @@ public class MySqlCnfReader
         public string? Host { get; set; }
         public string? User { get; set; }
         public string? Password { get; set; }
+        public int? Port { get; set; }
     }
 
     public Dictionary<string, Parameters> Entries { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -28,11 +30,12 @@ public class MySqlCnfReader
         using var fs = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read);
 
         Parameters? p = null;
+        var section = "";
         foreach (var line in ReadEncryptedLines(fs))
         {
             if (line.StartsWith('['))
             {
-                var section = line.Mid(1, -2);
+                section = line.Mid(1, -2);
                 p = new Parameters();
                 Entries[section] = p;
             }
@@ -54,6 +57,11 @@ public class MySqlCnfReader
                             break;
                         case "password":
                             p.Password = value;
+                            break;
+                        case "port":
+                            p.Port = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is > 0 and <= 65535
+                                ? port
+                                : throw new FormatException($"Invalid port '{value}' in login path [{section}].");
                             break;
                     }
                 }
@@ -77,6 +85,8 @@ public class MySqlCnfReader
             return null;
 
         var result = $"Server={p.Host}; User={p.User}; Password={p.Password}";
+        if (p.Port != null)
+            result += $"; Port={p.Port}";
         if (databaseName != null)
             result += $"; Database={databaseName}";
 
