@@ -13,6 +13,10 @@
     </ItemGroup>
 
     <ItemGroup>
+      <InternalsVisibleTo Include="DotNetCommonTests.Services" />
+    </ItemGroup>
+
+    <ItemGroup>
       <ProjectReference Include="..\DotNetCommons\DotNetCommons.csproj" />
     </ItemGroup>
 

@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\DotNetCommons\DotNetCommons.csproj" />
+    <ProjectReference Include="..\DotNetCommons.Console\DotNetCommons.Console.csproj" />
   </ItemGroup>
 
 </Project>

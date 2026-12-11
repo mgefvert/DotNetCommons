@@ -1,23 +1,50 @@
-# DotNetCommons.Services project context
+# DotNetCommons.Services
 
-## Purpose
+## Purpose and boundaries
 
-Reusable external integrations and a database-backed job queue targeting `net10.0`. It references core `DotNetCommons` and EF Core/Relational. Tests live in `test/DotNetCommonTests.Services`.
+A library of low-dependency, easily reusable services: email (SMTP/debug), SMS (Spirius/debug), Ipify, a
+database-backed job queue, and the business event log (`EventLog/`). **No third-party packages beyond HTTP.** A new
+integration should be implementable with `HttpClient` and the BCL. The job queue and event log share the
+`commonservices` database (`Schema/`).
 
-## Main components
+## Decisions
 
-- Email: `IEmailIntegration`, shared `AbstractEmailIntegration`, SMTP and debug implementations, configuration, and per-message batch results. Allowed-domain configuration gates recipients.
-- SMS: `ISmsIntegration`, shared phone formatting, Spirius and debug implementations, configuration, message models, and batch results. Allowed-number configuration gates recipients.
-- `IntegrationConfiguration.Require` validates named integration configuration. `IpifyIntegration` resolves the caller's public address.
-- Job queue: `JobDbContext` and queue/type/worker/archive entities plus `IJobQueueService`/`JobQueueService`. Operations register/ping workers, enqueue/cancel/claim/complete/reschedule/fail jobs, report stats, archive closed jobs, evict stale workers, expire jobs, and reclaim abandoned work. Time is injected through `TimeProvider`; retries use exponential backoff.
-- `Old` contains legacy service-context/identity/queue models. Treat it as compatibility code, not a pattern for new work.
+- 2026-12-07: kept as one package named `Services` (not split or renamed to `Messaging`, nor renamed to match the
+  `commonservices` database). Legacy `Old/` models removed. The owner may revisit the naming.
+- The job queue is the only reason this project depends on EF Core. The event log deliberately doesn't use EF:
+  `MySqlEventLogStore` is plain ADO.NET over a `Func<DbConnection>`, so no MySQL package is needed here.
+- 2026-12-07: the event log records **business events only** (daily error mails, statistics per action, user or
+  system), not diagnostics or telemetry. `logs` is a small star schema: `logs_systems` (app, environment, host),
+  `logs_actions` (name plus HTTP verb, `''` when none), `logs_users` (email). Multi-tenancy is out of scope for now.
+- `EventLogWriter`: one background loop per process collects for `FlushInterval` (1 s), resolves dimension IDs
+  through its own caches, and writes one multi-row INSERT per batch. Being the only reader, it needs no locks, so
+  `DbConcurrentList` isn't used. Races between processes are settled by the unique keys, using
+  `INSERT … ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`.
+- Durability is best effort: disposal (container shutdown, `await using`) drains within `ShutdownTimeout`, with
+  `ProcessExit` and unhandled exceptions as fallbacks. A hard kill loses the buffer. `LogAsync` writes through for
+  events that must survive. A local spool file was rejected (several processes per host, IIS recycles, replay order).
 
-## Constraints and state
+## Constraints and traps
 
-- Debug integrations log instead of contacting providers and are the default test seam. Do not let tests send real email/SMS.
-- Queue timestamps use the repository's UTC `...Z` convention. Preserve ownership and closed-job checks in every state transition.
-- Initial scan: 2026-08-23; no work is in progress. Full no-restore verification was blocked because this project's NuGet assets are absent locally.
+- **Schema workflow:** the `.sql` files in `Schema/tables` are the source of truth. Edit them, then from this project
+  directory run `mydeploy schema deploy -c <login-path> -d commonservices -p Schema` (`--dry-run` first).
+  `mydeploy schema generate … -g` pulls changes made on the server.
+- `logs_actions.httpMethod` must stay `NOT NULL`: MySQL unique keys accept any number of rows with NULL in them,
+  which would defeat the get-or-create race protection.
+- Actions must be route templates or method/job names, never raw URLs with IDs (each value becomes a row).
+- `EventLogWriter` channel uses `BoundedChannelFullMode.Wait` + `TryWrite`. `DropWrite` silently returns true.
+  The drop report is carried into the next batch, not queued, since the channel is full when drops happen.
+- After a failed insert, `PingAsync` decides: database down means retry with back-off, while database up means bisect
+  the batch and drop only the rejected row.
+- Debug integrations log instead of contacting providers. They are the test seam. Tests must never send real email/SMS.
+- Email and SMS configuration have allow-lists (domains or numbers) that gate recipients. Keep them enforced in every send path.
+- Job queue: every state transition must check worker ownership and that the job isn't closed. Retries use
+  exponential backoff. Time comes from the injected `TimeProvider`. `ClaimJob` claims by ID and returns only that job.
+  Closed jobs keep their `workerId`, so never select "this worker's jobs" without filtering on state.
 
-## Verification
+## Testing
 
-Restore if needed, then run `dotnet test DotNetCommons/test/DotNetCommonTests.Services/DotNetCommonTests.Services.csproj`. Tests use SQLite for queue behavior and cover email/SMS configuration plus explicitly marked debug integration scenarios.
+`test/DotNetCommonTests.Services`. Queue tests run against SQLite (`Microsoft.EntityFrameworkCore.Sqlite`). Event log
+writer tests use `FakeEventLogStore`. `MySqlEventLogStoreTests` (category `MySql`) create and drop a throwaway
+`commonservices_test_*` database using login path `DOTNETCOMMONS_TEST_MYSQL` (default `root.local`), and are
+inconclusive without one.

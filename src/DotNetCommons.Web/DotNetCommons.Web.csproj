@@ -12,7 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\DotNetCommons.EF\DotNetCommons.EF.csproj" />
+    <ProjectReference Include="..\DotNetCommons\DotNetCommons.csproj" />
+    <ProjectReference Include="..\DotNetCommons.Text\DotNetCommons.Text.csproj" />
   </ItemGroup>
   
 </Project>

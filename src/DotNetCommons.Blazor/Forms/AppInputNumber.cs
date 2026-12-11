@@ -1,5 +1,5 @@
 using System.Globalization;
-using DotNetCommons.Base;
+using DotNetCommons.Html;
 using DotNetCommons.Blazor.Components;
 using Microsoft.AspNetCore.Components;
 

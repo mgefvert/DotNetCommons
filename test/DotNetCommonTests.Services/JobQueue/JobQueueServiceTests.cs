@@ -141,6 +141,75 @@ public class JobQueueServiceTests
     }
 
     [TestMethod]
+    public async Task ClaimJob_AfterCompletingEarlierJob_ReturnsOnlyNewlyClaimedJob()
+    {
+        var worker = await _service.RegisterWorker("worker-1", IPAddress.Loopback, TimeSpan.FromMinutes(10));
+        await _service.QueueJob("job-1", "email", "{}");
+        await _service.QueueJob("job-2", "email", "{}");
+
+        _context.ChangeTracker.Clear();
+        var first = await _service.ClaimJob(worker.Value, "email", TimeSpan.FromMinutes(15));
+        first.Value.Should().ContainSingle();
+        (await _service.CompleteJob(worker.Value, first.Value[0].JobId, null)).IsSuccess.Should().BeTrue();
+
+        _context.ChangeTracker.Clear();
+        var second = await _service.ClaimJob(worker.Value, "email", TimeSpan.FromMinutes(15));
+
+        second.IsSuccess.Should().BeTrue();
+        second.Value.Should().ContainSingle().Which.JobId.Should().NotBe(first.Value[0].JobId);
+    }
+
+    [TestMethod]
+    public async Task ClaimJob_WhileHoldingAnotherJob_ReturnsOnlyNewlyClaimedJob()
+    {
+        var worker = await _service.RegisterWorker("worker-1", IPAddress.Loopback, TimeSpan.FromMinutes(10));
+        await _service.QueueJob("job-1", "email", "{}");
+        await _service.QueueJob("job-2", "email", "{}");
+
+        _context.ChangeTracker.Clear();
+        var first  = await _service.ClaimJob(worker.Value, "email", TimeSpan.FromMinutes(15));
+        var second = await _service.ClaimJob(worker.Value, "email", TimeSpan.FromMinutes(15));
+
+        first.Value.Should().ContainSingle();
+        second.Value.Should().ContainSingle().Which.JobId.Should().NotBe(first.Value[0].JobId);
+    }
+
+    [TestMethod]
+    public async Task ClaimJob_WhenNothingAvailable_ReturnsEmpty()
+    {
+        var worker = await _service.RegisterWorker("worker-1", IPAddress.Loopback, TimeSpan.FromMinutes(10));
+        await _service.QueueJob("later", "email", "{}", available: TestNow.AddMinutes(5));
+
+        _context.ChangeTracker.Clear();
+        var result = await _service.ClaimJob(worker.Value, "email", TimeSpan.FromMinutes(15));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task ClaimJob_TwoWorkersConcurrently_NeverShareAJob()
+    {
+        // Separate contexts on one connection stand in for two processes, each with its own change tracker.
+        var w1 = await _service.RegisterWorker("worker-1", IPAddress.Loopback, TimeSpan.FromMinutes(10));
+        var w2 = await _service.RegisterWorker("worker-2", IPAddress.Loopback, TimeSpan.FromMinutes(10));
+        for (var i = 0; i < 6; i++)
+            await _service.QueueJob($"job-{i}", "email", "{}");
+
+        await using var context2 = new TestJobDbContext(_connection);
+        var service2 = new JobQueueService(context2, NullLogger<JobQueueService>.Instance, _clock);
+
+        var claimed = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            claimed.AddRange((await _service.ClaimJob(w1.Value, "email", TimeSpan.FromMinutes(15))).Value!.Select(j => j.JobId));
+            claimed.AddRange((await service2.ClaimJob(w2.Value, "email", TimeSpan.FromMinutes(15))).Value!.Select(j => j.JobId));
+        }
+
+        claimed.Should().HaveCount(6).And.OnlyHaveUniqueItems();
+    }
+
+    [TestMethod]
     public async Task CompleteJob_WithOwnedJob_ClosesJobSuccessfully()
     {
         var worker = await _service.RegisterWorker("worker-1", IPAddress.Loopback, TimeSpan.FromMinutes(10));

@@ -48,7 +48,7 @@ public class ImportIpCommand : CommandAction<ConnectionArgs>
         var countries = ParseCountry(countryIpV4).Concat(ParseCountry(countryIpV6)).ToArray();
         var cities    = ParseCity(cityIpV4).Concat(ParseCity(cityIpV6)).ToArray();
 
-        var connectionString = _mysqlCnfReader.RequireConnectionString(Args.Connection, "sqldata");
+        var connectionString = _mysqlCnfReader.RequireConnectionString(Args.Connection, "commondata");
         var connection       = new MySqlConnection(connectionString);
 
         Console.WriteLine("Removing previous entries");

@@ -1,19 +1,14 @@
-# DatabaseSeeder example context
+# DatabaseSeeder (example)
 
-## Purpose
+## Purpose and boundaries
 
-A minimal `net10.0` console example for `DotNetCommons.EF.DataSeeding` with MySQL. It demonstrates a context implementing reference/test seeders and enum-backed reference rows.
+Executable documentation for `DotNetCommons.EF.DataSeeding`: a `DbContext` implementing reference and test seeders,
+with enum-backed reference rows (`AirportType`) and sample data (`Airport`). Keep it minimal and representative of
+recommended usage.
 
-## Flow
+## Constraints and traps
 
-`Program.cs` reads `ConnectionStrings:Default` from copied `appsettings.json`, creates `MyDbContext`, calls `EnsureCreated`, then invokes `DataSeeder.SeedReferenceData` and `SeedTestData`. `MyDbContextSeeder` supplies the seed implementations for `AirportType` and sample `Airport` records.
-
-## Constraints and state
-
-- This is executable documentation, not production migration infrastructure. Repository policy does not use EF migrations.
-- The configured database is created/modified when run. Keep credentials out of source and use a disposable database for demonstrations.
-- Initial scan: 2026-08-23; no work is in progress. Full no-restore verification was blocked because the project asset file is absent locally.
-
-## Verification
-
-After restore, build the project. Running it requires a reachable MySQL database and intentionally changes that database.
+- Its `Airport` entities are sample data for the example only. They're unrelated to the airport data removed from
+  `DotNetCommons.SqlData`, so don't remove them on that account.
+- Running it calls `EnsureCreated` and writes to the database in `ConnectionStrings:Default`. Use a disposable
+  database, and keep credentials out of source.

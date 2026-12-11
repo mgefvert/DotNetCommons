@@ -1,21 +1,26 @@
-# DotNetCommons.SqlData project context
+# DotNetCommons.SqlData
 
-## Purpose
+## Purpose and boundaries
 
-A MySQL-oriented geolocation lookup library targeting `net10.0`. It references the core and EF modules and uses EF Core for context management plus Dapper for lookup queries.
+A collection of generally useful reference SQL data for MySQL: geographic area codes, countries, US ZIP codes, and IP
+geolocation lookup (`ISqlDataService`). This is deliberately a grab bag of useful data, and fine to extend with
+similar reference data. The `commons` CLI imports the source datasets.
 
-## Main components
+## Decisions
 
-- `SqlDataContext` maps IP lookup/country/city and geographic airport, area-code, country, and ZIP entities.
-- `ISqlDataService`/`SqlDataService` expose city and country lookup for an `IPAddress`. IPv4 input is mapped to IPv6; Dapper queries find the greatest stored network boundary not exceeding the address.
-- `SqlData.sql` is the schema for the lookup database. The sibling `commons` CLI downloads/imports source datasets into it.
+- 2026-12-07: airport data removed (entity, import command, table). The GeoIP part was kept here rather than in its own package.
+- 2026-12-07: `SqlData.sql` was replaced by `Schema/`, generated from the live database.
 
-## Constraints and state
+## Constraints and traps
 
-- MySQL is authoritative. Raw SQL relies on binary IP ordering and MySQL hex literals; preserve parameter safety if queries are changed.
-- This project has no dedicated test project. Changes should add isolated coverage where practical, especially around address-family normalization and boundary selection.
-- Initial scan: 2026-08-23; no work is in progress. Full no-restore verification was blocked because this project's NuGet assets are absent locally.
+- **Schema workflow:** `Schema/tables/*.sql` is generated, not hand-written. From this project directory:
+  `mydeploy schema generate -c <login-path> -d commondata -p Schema -g`; deploy with `mydeploy schema deploy`.
+  The export includes every table in the database, so delete files for tables that aren't mapped in
+  `SqlDataContext`. Entities don't declare lengths or indexes; the schema is the source of truth for those.
+- MySQL-specific by design. IP lookup stores addresses as `binary(16)` (IPv4 mapped to IPv6), and the Dapper queries
+  pick the greatest stored boundary ≤ the address, relying on binary ordering. Keep queries parameterised.
 
-## Verification
+## Testing
 
-After restore, build `DotNetCommons/src/DotNetCommons.SqlData/DotNetCommons.SqlData.csproj`. Database integration verification requires a compatible MySQL schema/data set.
+No test project. Address-family normalisation and boundary selection are the parts most worth isolating if this is
+changed. End-to-end verification needs a MySQL instance with the schema and data.

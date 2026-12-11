@@ -1,58 +1,57 @@
 # DotNetCommons
 
-DotNetCommons is a comprehensive suite of utility libraries for .NET, designed to streamline common programming tasks and extend the standard library with powerful, reusable components.
+DotNetCommons is a suite of utility libraries for .NET. It extends the standard library with reusable helpers, and
+adds a few focused integration packages for EF Core, ASP.NET Core, Blazor and the console.
 
-## Project Modules
+## Packages
 
-The solution is divided into several specialized modules:
+| Package | Depends on | Purpose |
+|---|---|---|
+| **DotNetCommons** | BCL only | Core: extension methods, results/errors, collections, temporal and holidays, check digits, numerics, security, synchronization, `CssClassList`. |
+| **DotNetCommons.Text** | Core | Parsing, matching and text formats: Aho-Corasick, wildcards, natural sort, CSV, fixed-width, tokenizer, shunting-yard, log/config parsers, fortune-cookie files. |
+| **DotNetCommons.Console** | Core, Text, Microsoft.Extensions.Logging.Console | Attributed command actions and command-line parsing, a compact console log formatter, console UI helpers (menus, colours, progress bar, Ctrl-Break), process spawning, clock jobs. |
+| **DotNetCommons.EF** | Core, EF Core | Entity Framework Core patterns: CRUD operations, partial updates (patching), data seeding. |
+| **DotNetCommons.Web** | Core, Text, ASP.NET Core | HTML element model and parser, tag helpers, paginator, middleware (request logging, IP banning). |
+| **DotNetCommons.Blazor** | Core, ASP.NET Core | Blazor form inputs and components. |
+| **DotNetCommons.Services** | Core, EF Core (job queue) | Low-dependency reusable services: email (SMTP/debug), SMS (Spirius/debug), database-backed job queue. |
+| **DotNetCommons.SqlData** | Core, EF, Dapper | Reference SQL data (MySQL): geographic area codes, countries, ZIP codes and IP geolocation lookup. |
+| **DotNetCommons.WinForms** | Windows only | Windows Forms controls/extensions, Win32 wrappers, bitmap utilities. Legacy. |
+| **DotNetCommons.PlaywrightTesting** | Console, Playwright | A custom Playwright test runner and page helpers. Under review, see its `TODO.md`. |
 
-*   **DotNetCommons**: The core library containing fundamental utilities, extension methods, and specialized data structures.
-*   **DotNetCommons.EF**: Extensions and patterns for Entity Framework Core, including CRUD services and partial update (patching) support.
-*   **DotNetCommons.Web**: Helpers for ASP.NET Core, including HTTP context extensions and specialized action attributes.
-*   **DotNetCommons.Services**: Integration services for external providers, specifically focusing on Email (SMTP, Debug) and SMS (Spirius, Debug).
-*   **DotNetCommons.WinForms**: A collection of Windows Forms controls, extensions, and Win32 API wrappers.
-*   **DotNetCommons.PlaywrightTesting**: Utilities for building robust automated UI tests using Playwright.
+The `commons` project is a maintenance CLI (geo/IP data import, password generation). It isn't a library.
 
-## Core Features
+## Core features (DotNetCommons)
 
-### Extension Methods
-Extensive set of extensions for common .NET types:
-*   **Strings**: Case conversion, sub-item extraction, and advanced manipulation.
-*   **Collections**: Enhanced LINQ-like operations and collection helpers.
-*   **DateTime/DateOnly**: Period calculations, business day logic, and formatting.
-*   **IO**: Simplified file and stream operations.
+### Extension methods
+* **Strings**: case conversion, sub-item extraction, masking, parsing, and general manipulation.
+* **Collections**: batching, extraction, cardinality checks, random ordering (`RandomOrder()`), tree walking, and more.
+* **DateTime/DateOnly**: period starts/ends, ages, Unix time, ISO-8601 formatting.
+* **Misc**: files, hashing, HTTP client, IP addresses, reflection, URIs, `TimeProvider`.
 
-### Specialized Collections
-*   **Grid<T>**: A flexible 2D grid structure.
-*   **CircularBuffer<T>**: Efficient fixed-size buffer.
-*   **DrawList<T>**: Specialized list for drawing/selection logic.
+### Collections
+* **Grid<TRow, TCol, TData>**: a sparse 2D grid that can render to CSV, HTML or Markdown.
+* **CircularBuffer<T>**: an efficient fixed-size buffer.
 
-### Temporal & Holidays
-*   **Holiday Calculation**: Built-in support for Swedish and US holidays, with extensible logic for religious and relative holidays.
-*   **DateRange**: Manage and compare periods of time easily.
+### Temporal and holidays
+* **Holiday calculation**: built-in Swedish and US holidays, with extensible rules for Easter-based, nth-day and relative holidays.
+* **DateRange**, **FakeTimeProvider**, **TimeChangeWaiter**.
 
-### Text Processing
-*   **Aho-Corasick**: High-performance multi-pattern string searching.
-*   **Shunting-Yard & Tokenizer**: Tools for building expression parsers.
-*   **Wildcards**: Support for file-style wildcard matching.
-*   **FixedWidth**: Tools for handling fixed-width text formats.
+### Numerics and check digits
+* **Check digits**: Luhn and ABA.
+* **Roman numerals**, **Federated48Key** composite keys, LCG randomizer.
 
-### Numerics & Check Digits
-*   **Check Digits**: Implementations of Luhn and ABA check digit algorithms.
-*   **Roman Numerals**: Conversion to and from Roman numeral strings.
-*   **JiwiConverter**: Specialized numeric encoding.
+### Security
+* Password hashing and generation, AES-GCM encryption (`CryptV2`), TOTP, CRC32, filename/input sanitization.
 
-### IO & File System
-*   **IFileAccessor**: An abstraction layer for file systems, allowing easy switching between physical storage and in-memory mocks for testing.
+## Getting started
 
-## Getting Started
-
-DotNetCommons is built for .NET 10.0 and later. To use it in your project, add the reference to the specific module you need.
+DotNetCommons targets .NET 10.0. Reference only the packages you need:
 
 ```powershell
 dotnet add package DotNetCommons
+dotnet add package DotNetCommons.Text
 ```
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

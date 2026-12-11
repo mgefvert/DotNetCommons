@@ -1,0 +1,22 @@
+CREATE TABLE `job_queue` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'Job serial ID',
+  `jobTypeId` int NOT NULL COMMENT 'Job ID, links to job_types',
+  `jobId` varchar(36) NOT NULL COMMENT 'UUID, must be unique',
+  `priority` int NOT NULL DEFAULT '0' COMMENT 'Lower priority goes first',
+  `attempts` int NOT NULL DEFAULT '0' COMMENT 'Number of attempts',
+  `createdZ` datetime NOT NULL COMMENT 'Job creation time',
+  `availableZ` datetime NOT NULL COMMENT 'Don''t start job sooner than',
+  `startedZ` datetime DEFAULT NULL COMMENT 'When job was picked up by a worker, NULL if no worker processing',
+  `workerId` int DEFAULT NULL COMMENT 'Worker ID that picked it up',
+  `workerExpiresZ` datetime DEFAULT NULL COMMENT 'When the job should be reclaimed from a worker; should be sufficiently long to prevent accidental reclamations',
+  `jobExpiresZ` datetime DEFAULT NULL COMMENT 'Job expiration date/time',
+  `closedZ` datetime DEFAULT NULL COMMENT 'When this job was completed; signals transfer to job_archive',
+  `success` bit(1) DEFAULT NULL COMMENT 'Success or fail?',
+  `payload` json DEFAULT NULL COMMENT 'Payload',
+  `result` json DEFAULT NULL COMMENT 'Result',
+  `error` varchar(255) DEFAULT NULL COMMENT 'Textual error on failure',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `jobId` (`jobId`),
+  KEY `jobTypeId` (`jobTypeId`),
+  CONSTRAINT `fk_jobqueue_jobTypeId` FOREIGN KEY (`jobTypeId`) REFERENCES `job_types` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

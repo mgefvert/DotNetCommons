@@ -9,7 +9,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\src\DotNetCommons.Blazor\DotNetCommons.Blazor.csproj" />
-      <ProjectReference Include="..\..\src\DotNetCommons\DotNetCommons.csproj" />
+      <ProjectReference Include="..\..\src\DotNetCommons.Console\DotNetCommons.Console.csproj" />
     </ItemGroup>
 
     <ItemGroup>

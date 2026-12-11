@@ -18,7 +18,7 @@
     <ItemGroup>
       <ProjectReference Include="..\src\DotNetCommons.Services\DotNetCommons.Services.csproj" />
       <ProjectReference Include="..\src\DotNetCommons.SqlData\DotNetCommons.SqlData.csproj" />
-      <ProjectReference Include="..\src\DotNetCommons\DotNetCommons.csproj" />
+      <ProjectReference Include="..\src\DotNetCommons.Console\DotNetCommons.Console.csproj" />
     </ItemGroup>
 
     <ItemGroup>

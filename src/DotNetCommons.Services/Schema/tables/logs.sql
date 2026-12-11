@@ -1,0 +1,20 @@
+CREATE TABLE `logs` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `timeZ` datetime NOT NULL,
+  `level` tinyint NOT NULL COMMENT '1=Info, 2=Warning, 3=Error, 4=Critical',
+  `ip` binary(16) DEFAULT NULL,
+  `systemId` int NOT NULL,
+  `actionId` int NOT NULL,
+  `userId` int DEFAULT NULL,
+  `message` varchar(255) NOT NULL,
+  `details` json DEFAULT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `ip` (`ip`),
+  KEY `timeZ_level` (`timeZ`,`level`),
+  KEY `actionId_timeZ` (`actionId`,`timeZ`),
+  KEY `systemId_timeZ` (`systemId`,`timeZ`),
+  KEY `userId_timeZ` (`userId`,`timeZ`),
+  CONSTRAINT `fk_logs_actionId` FOREIGN KEY (`actionId`) REFERENCES `logs_actions` (`id`),
+  CONSTRAINT `fk_logs_systemId` FOREIGN KEY (`systemId`) REFERENCES `logs_systems` (`id`),
+  CONSTRAINT `fk_logs_userId` FOREIGN KEY (`userId`) REFERENCES `logs_users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
