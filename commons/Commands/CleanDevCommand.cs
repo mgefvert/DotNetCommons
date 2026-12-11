@@ -11,8 +11,15 @@ public class DevCleanArgs
     public bool DryRun { get; set; }
 }
 
-[CommandAction(["dev", "clean"], "Clean up development folders from a directory", [])]
-public class DevCleanCommand : CommandAction<DevCleanArgs>
+[CommandAction(["clean", "dev"], "Clean up development folders from a directory",
+    [
+        "Recursively removes build output folders (bin, obj and TestResults) beneath a directory, resetting a .NET solution to a fresh, " +
+            "unbuilt state. Matching is case-insensitive.",
+        "Folders whose names start with a dot (such as .git or .idea) and node_modules folders are skipped and never searched. " +
+            "Use --dry-run first to list the folders that would be removed without deleting anything.",
+        "Use -d|--directory to choose the starting directory; the default is the current directory. Deleted folders cannot be recovered."
+    ])]
+public class CleanDevCommand : CommandAction<DevCleanArgs>
 {
     private static readonly HashSet<string> Ignore = new(StringComparer.InvariantCultureIgnoreCase) { "node_modules" };
     private static readonly HashSet<string> Include = new(StringComparer.InvariantCultureIgnoreCase) { "bin", "obj", "TestResults" };

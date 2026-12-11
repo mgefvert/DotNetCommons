@@ -1,6 +1,10 @@
 ﻿{
-  "$schema": "http://json.schemastore.org/launchsettings.json",
+  "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
+    "default": {
+      "commandName": "Project",
+      "commandLineArgs": "help"
+    },
     "import geo all": {
       "commandName": "Project",
       "commandLineArgs": "import geo all -c root.local"
@@ -17,9 +21,9 @@
       "commandName": "Project",
       "commandLineArgs": "lookup ip -c root.local -m city 193.39.184.12 193.39.184.14 195.140.214.28"
     },
-    "dev clean": {
+    "clean dev": {
       "commandName": "Project",
-      "commandLineArgs": "dev clean -d ..\\..\\..\\..\\examples"
+      "commandLineArgs": "clean dev -d ..\\..\\..\\..\\examples"
     }
   }
 }

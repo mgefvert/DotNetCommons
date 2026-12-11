@@ -7,7 +7,13 @@ using DotNetCommons.SqlData.Entities;
 
 namespace commons.Commands;
 
-[CommandAction(["import", "geo", "areacodes"], "Download and import NANP area codes", [])]
+[CommandAction(["import", "geo", "areacodes"], "Download and import NANP area codes",
+    [
+        "Downloads the NANP (North American Numbering Plan) area code report from reports.nanpa.com and synchronizes the area code " +
+            "table in the database with it.",
+        "The download is cached in the current directory (areacodes.cache) and reused for the rest of the same day. Existing rows " +
+            "are inserted, updated or removed to match the downloaded data. Requires -c|--connection, a mysql_config_editor login path."
+    ])]
 public class ImportGeoAreaCodesCommand : CommandAction<ConnectionArgs>
 {
     private readonly SqlDataContext _context;

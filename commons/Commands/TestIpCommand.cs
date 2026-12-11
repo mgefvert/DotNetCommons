@@ -6,7 +6,13 @@ using DotNetCommons.SqlData;
 
 namespace commons.Commands;
 
-[CommandAction(["test", "ip"], "Test the IP country/city databases by looking up your own IP address", [])]
+[CommandAction(["test", "ip"], "Test the IP country/city databases by looking up your own IP address",
+    [
+        "Verifies that the imported IP databases work by asking the ipify web service for your public IP address, then looking that " +
+            "address up as both country and city and printing the results with the time each lookup took.",
+        "The databases must first be loaded with 'import ip'. This contacts an external service but writes nothing. Requires " +
+            "-c|--connection, a mysql_config_editor login path."
+    ])]
 public class TestIpCommand : CommandAction<ConnectionArgs>
 {
     private readonly IpifyIntegration _ipify;

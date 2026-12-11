@@ -11,7 +11,15 @@ using MySql.Data.MySqlClient;
 
 namespace commons.Commands;
 
-[CommandAction(["import", "ip"], "Import the IP country/city databases from github.com/sapics", [])]
+[CommandAction(["import", "ip"], "Import the IP country/city databases from github.com/sapics",
+    [
+        "Downloads the dbip country and city IP databases (IPv4 and IPv6) from github.com/sapics/ip-location-db and loads them into " +
+            "the ip_country, ip_city and ip_lookup tables of the 'commondata' database. The data is used by 'lookup ip' and 'test ip'.",
+        "WARNING: the three tables are truncated before the new data is written, so the existing contents are replaced entirely. The " +
+            "import takes a while and shows a progress bar while saving.",
+        "Downloads are cached in the current directory (*.cache files) and reused for the rest of the same day. Requires " +
+            "-c|--connection, a mysql_config_editor login path."
+    ])]
 public class ImportIpCommand : CommandAction<ConnectionArgs>
 {
     private readonly MySqlCnfReader _mysqlCnfReader;

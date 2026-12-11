@@ -9,7 +9,13 @@ using DotNetCommons.SqlData.Entities;
 
 namespace commons.Commands;
 
-[CommandAction(["import", "geo", "zip"], "Download and import zip codes", [])]
+[CommandAction(["import", "geo", "zip"], "Download and import zip codes",
+    [
+        "Downloads the US zip code file from geonames.org and synchronizes the zip code table in the database with it. Each entry " +
+            "holds the zip code, city, state, county and coordinates.",
+        "The download is cached in the current directory (zipcodes.cache) and reused for the rest of the same day. Existing rows are " +
+            "inserted, updated or removed to match the downloaded data. Requires -c|--connection, a mysql_config_editor login path."
+    ])]
 public class ImportGeoZipCommand : CommandAction<ConnectionArgs>
 {
     private readonly SqlDataContext _context;

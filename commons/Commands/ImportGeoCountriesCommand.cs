@@ -7,7 +7,13 @@ using DotNetCommons.SqlData.Entities;
 
 namespace commons.Commands;
 
-[CommandAction(["import", "geo", "countries"], "Download and import country data", [])]
+[CommandAction(["import", "geo", "countries"], "Download and import country data",
+    [
+        "Downloads the country codes dataset from datahub.io and synchronizes the country table in the database with it. Each " +
+            "country gets its ISO 3166 alpha-2 and alpha-3 codes, name, capital, dial code, currency, continent, region and subregion.",
+        "The download is cached in the current directory (countrycodes.cache) and reused for the rest of the same day. Existing " +
+            "rows are inserted, updated or removed to match the downloaded data. Requires -c|--connection, a mysql_config_editor login path."
+    ])]
 public class ImportGeoCountriesCommand : CommandAction<ConnectionArgs>
 {
     private readonly SqlDataContext _context;

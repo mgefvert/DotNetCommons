@@ -3,8 +3,9 @@
 ## Purpose and boundaries
 
 The owner's internal maintenance CLI: imports geo and IP reference data into the `DotNetCommons.SqlData` database
-(`import geo all|areacodes|countries|zip`, `import ip`; `lookup ip` and `test ip` query it), plus `gen pw` and `dev clean`. Routes are space-separated words. A consumer of the libraries, not
-a library. It may use third-party packages (BCrypt, CsvHelper, MySQL EF provider) that the libraries can't.
+(`import geo all|areacodes|countries|zip`, `import ip`; `lookup ip` and `test ip` query it), plus `gen pw`, `clean dev` and 
+`clean emptydirs`. Routes are space-separated words. A consumer of the libraries, not a library. It may use third-party 
+packages (BCrypt, CsvHelper, MySQL EF provider) that the libraries can't.
 
 ## Decisions
 
@@ -19,4 +20,6 @@ a library. It may use third-party packages (BCrypt, CsvHelper, MySQL EF provider
 
 ## Testing
 
-No automated tests. Safe smoke test: build, then run with no arguments, which prints the command list. `test ip` calls an external IP service but writes nothing.
+No automated tests. Safe smoke test: build, then run `commons.dll` directly (not `dotnet run`, which applies `launchSettings.json` 
+profiles that run real imports against `root.local`) with no arguments for the command list, or `help <command>` for detailed help.
+`test ip` calls an external IP service but writes nothing.

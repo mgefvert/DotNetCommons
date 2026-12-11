@@ -475,6 +475,15 @@ public class CommandActionRegistry
         var remaining = args.Skip(route.Count).ToArray();
         var help      = route.IsEmpty() && _defaultCommand == null;
 
+        // --help, -? and /? request help anywhere before the end-of-options marker (--).
+        var optionEnd = Array.IndexOf(remaining, "--");
+        var options   = optionEnd < 0 ? remaining : remaining[..optionEnd];
+        if (options.Any(IsHelpFlag))
+        {
+            help      = true;
+            remaining = remaining.Where((x, i) => (optionEnd >= 0 && i >= optionEnd) || !IsHelpFlag(x)).ToArray();
+        }
+
         if (route.IsAtLeastOne() && route.First() == "help")
         {
             route.ExtractFirst();
@@ -503,6 +512,8 @@ public class CommandActionRegistry
 
         return (types, help, route.IsEmpty(), remaining, null);
     }
+
+    private static bool IsHelpFlag(string arg) => arg is "--help" or "-?" or "/?";
 
     private void Register(Type commandClass, CommandActionAttribute attribute)
     {

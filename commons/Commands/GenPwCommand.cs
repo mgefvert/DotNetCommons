@@ -13,7 +13,15 @@ public class GenPwArgs
     public int Count { get; set; } = 1;
 }
 
-[CommandAction(["gen", "pw"], "Generate a new password", [])]
+[CommandAction(["gen", "pw"], "Generate a new password",
+    [
+        "Generates one or more random passwords and prints each one next to its BCrypt hash, in the form 'password : hash'. The " +
+            "count of generated passwords is reported on stderr, so stdout can be piped cleanly.",
+        "The -f|--format option controls the password layout and defaults to F4-F4-F4. Each letter is a character class: A mixed-case " +
+            "letters, C uppercase, c lowercase, F friendly (unambiguous) characters, H or h hex digits, N digits, X full alphabet, " +
+            "p punctuation, Z any character. A following number repeats the class (F4 is four friendly characters), and - or _ is a " +
+            "literal separator. Use -c|--count to generate several passwords at once."
+    ])]
 public class GenPwCommand : CommandAction<GenPwArgs>
 {
     public override int Execute()

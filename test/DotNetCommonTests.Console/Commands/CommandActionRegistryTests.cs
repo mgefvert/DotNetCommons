@@ -86,6 +86,42 @@ public class CommandActionRegistryTests
     }
 
     [TestMethod]
+    [DataRow("--help")]
+    [DataRow("-?")]
+    [DataRow("/?")]
+    public void Resolve_WithHelpFlag(string flag)
+    {
+        var result = _registry.Resolve(["command", "one", flag]);
+        result.help.Should().BeTrue();
+        result.commands.Should().BeEquivalentTo([typeof(CommandOne)]);
+        result.remaining.Should().BeEmpty();
+
+        result = _registry.Resolve(["command", flag]);
+        result.help.Should().BeTrue();
+        result.commands.Should().BeEquivalentTo([typeof(CommandOne), typeof(CommandTwo)]);
+
+        result = _registry.Resolve([flag]);
+        result.help.Should().BeTrue();
+        result.routeWasEmpty.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void Resolve_HelpFlag_KeepsOtherOptions()
+    {
+        var result = _registry.Resolve(["test", "-v", "--help", "7"]);
+        result.help.Should().BeTrue();
+        result.remaining.Should().Equal("-v", "7");
+    }
+
+    [TestMethod]
+    public void Resolve_HelpFlag_AfterEndOfOptions_IsNotHelp()
+    {
+        var result = _registry.Resolve(["test", "--", "--help"]);
+        result.help.Should().BeFalse();
+        result.remaining.Should().Equal("--", "--help");
+    }
+
+    [TestMethod]
     public async Task Execute_CommandOne_Successful()
     {
         var result = await _registry.Execute(["command", "one"]);

@@ -4,7 +4,14 @@ using DotNetCommons.SqlData;
 
 namespace commons.Commands;
 
-[CommandAction(["lookup", "ip"], "Lookup an IP address in the country/city databases", [])]
+[CommandAction(["lookup", "ip"], "Lookup an IP address in the country/city databases",
+    [
+        "Looks up one or more IP addresses (IPv4 or IPv6) in the imported IP databases and prints one line per address. The " +
+            "databases must first be loaded with 'import ip'.",
+        "List the addresses as arguments, or pass a standalone - to read them from standard input, one per line. Use -m|--mode to " +
+            "select 'country' (the default) or 'city'; in city mode the result is shown as city, state, country.",
+        "Requires -c|--connection, a mysql_config_editor login path. Read-only; nothing is written to the database."
+    ])]
 public class LookupIpCommand : CommandAction<LookupIpCommand.LookupIpArgs>
 {
     public class LookupIpArgs : ConnectionArgs
