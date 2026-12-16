@@ -15,6 +15,16 @@ tokenizer, shunting-yard, log/config parsers, `TextTools`, and small text-file r
   to `DotNetCommons.Text.Misc`, which is source-breaking for callers.
 - `DotNetCommons.Web` references this package for a single `Wildcards.ToRegex` call in `Elements/HElement.cs`.
   Accepted because Text is dependency-free. If that changes, move `Wildcards` to core instead.
+- 2026-12-16: The fluent tokenizer configuration gives literals precedence over character runs and matches
+  keywords against whole identifiers. The constructor keeps legacy character-run precedence for existing grammars.
+- 2026-12-16: `ApacheLogParser` stays public as a small combined access-log parser and an example of fluent
+  tokenizer configuration.
+
+## Constraints and traps
+
+- A tokenizer can scan concurrently. Legacy character modes and section closers are read from the supplied
+  definitions, so callers must keep them stable during scans. Fluent tokenizers capture their rules at build
+  time. Any state captured by a caller-supplied predicate is still the caller's responsibility.
 
 ## Testing
 

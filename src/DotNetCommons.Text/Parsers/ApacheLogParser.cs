@@ -21,41 +21,76 @@ public class ApacheLogEntry
     public string Referer { get; set; }
 }
 
+#nullable restore
+
+/// <summary>
+/// Parses combined access-log lines with a three-part request field.
+/// </summary>
 public class ApacheLogParser
 {
     private enum LogToken
     {
-        Whitespace,
-        Data
+        Data,
+        Timestamp,
+        Quoted
     }
 
-    private static readonly StringTokenizer<LogToken> Tokenizer = new(
-        new Characters<LogToken>(LogToken.Data, false).Add(TokenMode.Letter, TokenMode.Digit, TokenMode.Symbols),
-        new Characters<LogToken>(LogToken.Whitespace, true).Add(TokenMode.Whitespace),
-        new Section<LogToken>(LogToken.Data, "\"", "\"", true, false),
-        new Section<LogToken>(LogToken.Data, "[", "]", false, false)
-    );
+    private static readonly StringTokenizer<LogToken> Tokenizer = StringTokenizer<LogToken>.Configure()
+        .SkipWhitespace()
+        .Characters(LogToken.Data, c => !char.IsWhiteSpace(c))
+        .Quoted(LogToken.Quoted, '"', escape: '\\')
+        .RawSection(LogToken.Timestamp, "[", "]")
+        .Build();
 
-    public static ApacheLogEntry Parse(string line)
+    /// <summary>
+    /// Returns the parsed entry, or null if the line does not match the expected format.
+    /// </summary>
+    public static ApacheLogEntry? Parse(string line)
     {
-        var fields = Tokenizer.Tokenize(line);
+        TokenList<LogToken> fields;
+        try
+        {
+            fields = Tokenizer.Tokenize(line);
+        }
+        catch (StringTokenizerException)
+        {
+            return null;
+        }
 
-        if (fields.Count < 9)
+        if (fields.Count < 9 ||
+            !fields.IsToken(0, LogToken.Data) || !fields.IsToken(1, LogToken.Data) ||
+            !fields.IsToken(2, LogToken.Data) || !fields.IsToken(3, LogToken.Timestamp) ||
+            !fields.IsToken(4, LogToken.Quoted) || !fields.IsToken(5, LogToken.Data) ||
+            !fields.IsToken(6, LogToken.Data) || !fields.IsToken(7, LogToken.Quoted) ||
+            !fields.IsToken(8, LogToken.Quoted))
             return null;
 
-        if (fields.Any(x => string.IsNullOrEmpty(x.InsideText)))
+        var request = fields[4].InsideText!.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (request.Length != 3 ||
+            !IPAddress.TryParse(fields[0].InsideText, out var ip) ||
+            !DateTime.TryParseExact(fields[3].InsideText, "dd/MMM/yyyy:HH:mm:ss zzz",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ||
+            !int.TryParse(fields[5].InsideText, NumberStyles.None, CultureInfo.InvariantCulture, out var responseCode))
             return null;
+
+        int? responseLength = null;
+        if (fields[6].InsideText != "-")
+        {
+            if (!int.TryParse(fields[6].InsideText, NumberStyles.None, CultureInfo.InvariantCulture, out var length))
+                return null;
+            responseLength = length;
+        }
 
         return new ApacheLogEntry
         {
-            IP = IPAddress.Parse(fields[0].InsideText!),
-            UserName = fields[2].InsideText,
-            Time = DateTime.ParseExact(fields[3].InsideText!, "dd/MMM/yyyy:HH:mm:ss zzz", CultureInfo.InvariantCulture),
-            Method = fields[4].Section[0].InsideText,
-            Url = fields[4].Section[1].InsideText,
-            Protocol = fields[4].Section[2].InsideText,
-            ResponseCode = int.Parse(fields[5].InsideText!),
-            ResponseLength = int.Parse(fields[6].InsideText!),
+            IP = ip,
+            UserName = fields[2].InsideText!,
+            Time = time,
+            Method = request[0],
+            Url = request[1],
+            Protocol = request[2],
+            ResponseCode = responseCode,
+            ResponseLength = responseLength,
             Referer = fields[7].InsideText!,
             UserAgent = fields[8].InsideText!
         };

@@ -1,293 +1,310 @@
-﻿using System.Text;
-
-// ReSharper disable UnusedMember.Global
+using System.Text;
 
 namespace DotNetCommons.Text.Tokenizer;
 
 /// <summary>
-/// Class that divides a source string up into tokens.
+/// Divides a source string into tokens. Separate calls can scan concurrently when matching rules are stable.
 /// </summary>
 public class StringTokenizer<T> where T : struct, Enum
 {
-    private record MatchResult(string MatchText, Definition<T> Definition);
+    private record LiteralMatch(string Text, Definition<T> Definition);
 
-    private record TokenizeResult(TokenList<T> Tokens, string Text, string InsideText);
-
-    private List<Definition<T>> Definitions { get; } = [];
-
-    private readonly List<Characters<T>>? _modes;
-    private readonly List<char>? _escapeChars;
-    private readonly ILookup<char, MatchResult> _strings;
-    private readonly StringDefinitions _endOfLine;
-
-    private string _source = null!;
-    private int _position;
-    private int _line;
-    private int _column;
-
-    /// <summary>
-    /// Instantiate a new StringTokenizer class from a given number of definitions.
-    /// </summary>
-    public StringTokenizer(params Definition<T>[] definitions)
+    private readonly record struct SectionEnd(StringDefinitions? Legacy, string? Literal, bool LineComment)
     {
-        Definitions.AddRange(definitions);
-        
-        // remove incorrect warning for incompatible types
-        #pragma warning disable CA2021   
-        
-        // Build a list of end of line characters
-        _endOfLine = new StringDefinitions();
-        foreach (var definition in Definitions.OfType<EndOfLine<T>>())
-            _endOfLine.Add(definition.Texts.Strings.ToArray());
-
-        // Build a list of escape characters
-        _escapeChars = Definitions
-            .OfType<Escape<T>>()
-            .Select(x => x.EscapeChar)
-            .ToList();
-
-        // Build a list of character modes
-        _modes = Definitions
-            .OfType<Characters<T>>()
-            .ToList();
-
-        // Build a list of all matching strings and their corresponding tokens, ordered by descending length and
-        // grouped by their starting character
-        _strings = Definitions
-            .OfType<Strings<T>>()
-            .SelectMany(def => def.Texts.Strings.Select(s => new MatchResult(s, def)))
-            .OrderByDescending(x => x.MatchText.Length)
-            .ToLookup(x => x.MatchText[0]);
-        
-        #pragma warning restore CA2021
+        public bool AllowsEndOfInput => LineComment || Legacy is { EndOfLine: true, Strings.Count: 0 };
     }
 
+    private readonly Definition<T>[] _characters;
+    private readonly HashSet<char> _escapeChars;
+    private readonly ILookup<char, LiteralMatch> _literals;
+    private readonly StringDefinitions _lineEndings;
+    private readonly ILookup<char, string> _customLineEndings;
+    private readonly Dictionary<string, Definition<T>>? _keywords;
+
     /// <summary>
-    /// Parse a string into a series of tokens.
+    /// Creates a tokenizer from legacy definitions in registration order.
     /// </summary>
-    public TokenList<T> Tokenize(string text)
+    public StringTokenizer(params Definition<T>[] definitions) : this(definitions, null)
     {
-        _source = text;
-        _position = 0;
-        _line = 1;
-        _column = 1;
-        return DoTokenize(null, 0).Tokens;
     }
 
-    private TokenizeResult DoTokenize(StringDefinitions? endTexts, int start)
+    internal StringTokenizer(Definition<T>[] definitions, Dictionary<string, Definition<T>>? keywords)
     {
-        var originalPosition = _position;
-        var end = 0;
-        var result = new TokenList<T>();
-        if (string.IsNullOrEmpty(_source))
-            return new TokenizeResult(result, "", "");
+        ArgumentNullException.ThrowIfNull(definitions);
+        _keywords = keywords;
+        _characters = definitions.Where(d => d is Characters<T> or CharacterRule<T>).ToArray();
+        _escapeChars = definitions.OfType<Escape<T>>().Select(d => d.EscapeChar).ToHashSet();
+        _literals = definitions.SelectMany<Definition<T>, LiteralMatch>(d => d switch
+            {
+                Strings<T> strings => strings.Texts.Strings.Select(s => new LiteralMatch(s, d)),
+                LiteralRule<T> literal => [new LiteralMatch(literal.Text, d)],
+                null => throw new ArgumentException("A token definition cannot be null.", nameof(definitions)),
+                _ => []
+            })
+            .OrderByDescending(match => match.Text?.Length)
+            .ToLookup(match => string.IsNullOrEmpty(match.Text)
+                ? throw new ArgumentException("A token literal cannot be empty.", nameof(definitions))
+                : match.Text[0]);
 
-        void AddToResult(Definition<T> definition, Token<T> token)
+        var customLineEndings = definitions.OfType<EndOfLine<T>>()
+            .SelectMany(d => d.Texts.Strings).Except(["\r\n", "\r", "\n"])
+            .OrderByDescending(s => s.Length).ToArray();
+        _lineEndings = new StringDefinitions().Add("\r\n", "\r", "\n").Add(customLineEndings);
+        _customLineEndings = customLineEndings.ToLookup(s => s[0]);
+    }
+
+    public static StringTokenizerBuilder<T> Configure() => new();
+
+    /// <summary>
+    /// Parses a string into tokens. Lines and columns start at one and columns count UTF-16 code units.
+    /// </summary>
+    public TokenList<T> Tokenize(string text) =>
+        string.IsNullOrEmpty(text) ? [] : new Scan(this, text).ReadTokens();
+
+    private sealed class Scan(StringTokenizer<T> tokenizer, string source)
+    {
+        private int _position;
+        private int _line = 1;
+        private int _column = 1;
+        private int _lineEndingEnd;
+
+        public TokenList<T> ReadTokens() => ReadTokens(null);
+
+        private TokenList<T> ReadTokens(SectionEnd? end)
         {
-            if (!definition.Discard)
-                result.Add(token);
+            var tokens = new TokenList<T>();
+            while (_position < source.Length && (end == null || IsEscaped || MatchEnd(end.Value) == null))
+            {
+                var literal = IsEscaped ? null : MatchLiteral();
+                if (literal != null)
+                {
+                    var token = ReadLiteral(literal);
+                    if (!literal.Definition.Discard)
+                        tokens.Add(token);
+                    continue;
+                }
+
+                var character = PeekCharacter();
+                var mode = tokenizer._characters.FirstOrDefault(d => Matches(d, character, false));
+                if (mode == null)
+                    throw Error($"Unexpected token '{character}'", _position, _line, _column);
+
+                var run = ReadCharacters(mode, end);
+                if (!mode.Discard)
+                    tokens.Add(run);
+            }
+            return tokens;
         }
 
-        var sb = new StringBuilder();
-        Token<T>? current = null;
-
-        while (_position < _source.Length)
+        private Token<T> ReadLiteral(LiteralMatch match)
         {
-            // Did we hit any end text?
-            if (MatchEndText(endTexts, false) != null)
-                break;
+            var start = _position;
+            var line = _line;
+            var column = _column;
+            Advance(match.Text.Length);
 
-            // Find matching definition
-            var stringMatch = MatchStrings();
-            var modeMatch = MatchModes(current?.Definition);
-
-            // If we have a string match, and we're *not* in a modeMatch that just happened to match
-            // the previous mode we were in, match the string token. This is to make sure that once we've
-            // started parsing a text mode stream, we don't want to be interrupted until it actually ends.
-            // Otherwise, a string "map" would match in the middle of the text "testmap".
-            if (stringMatch != null && (modeMatch == null || modeMatch != current?.Definition))
+            SectionEnd end;
+            bool takesTokens;
+            char? escape = null;
+            switch (match.Definition)
             {
-                // --- Matched a string/section token
+                case Section<T> section:
+                    end = new SectionEnd(section.EndTexts, null, false);
+                    takesTokens = section.SectionTakesTokens;
+                    break;
+                case LiteralRule<T> { IsSection: true } literal:
+                    end = new SectionEnd(null, literal.Close, literal.LineComment);
+                    takesTokens = literal.TakesTokens;
+                    escape = literal.Escape;
+                    break;
+                default:
+                    return new Token<T>(match.Definition, line, column, match.Text);
+            }
 
-                // Flush previous text and generate a new token
-                UpdateTokenText(current, sb);
-                AddToResult(stringMatch.Definition, current = new Token<T>(stringMatch.Definition, _line, _column,
-                    _source.Substring(_position, stringMatch.MatchText.Length)));
+            var bodyStart = _position;
+            TokenList<T>? children = null;
+            string? decoded = null;
+            if (takesTokens)
+                children = ReadTokens(end);
+            else
+                decoded = ReadRawSection(end, escape, match.Definition is Section<T>);
 
-                var sectionStart = _position;
-                _position += stringMatch.MatchText.Length;
-                if (stringMatch.Definition is EndOfLine<T>)
+            var bodyEnd = _position;
+            var close = MatchEnd(end);
+            if (close != null)
+                Advance(close.Length);
+            else if (!end.AllowsEndOfInput)
+                throw Error($"Unterminated section '{match.Text}'", start, line, column);
+
+            var token = new Token<T>(match.Definition, line, column);
+            token.SetText(source[start.._position], decoded ?? source[bodyStart..bodyEnd]);
+            if (children != null)
+                token.Section.AddRange(children);
+            return token;
+        }
+
+        private string? ReadRawSection(SectionEnd end, char? escape, bool legacy)
+        {
+            StringBuilder? decoded = null;
+            var copyFrom = _position;
+            while (_position < source.Length)
+            {
+                var character = source[_position];
+                var escaped = legacy ? IsEscaped : character == escape;
+                if (legacy && escaped && _position + 1 == source.Length)
+                    throw Error("Incomplete escape sequence", _position, _line, _column);
+                if (escaped && _position + 1 < source.Length &&
+                    (legacy || source[_position + 1] == escape || MatchAt(end.Literal, _position + 1)))
                 {
-                    _line++;
-                    _column = 1;
+                    decoded ??= new StringBuilder();
+                    decoded.Append(source.AsSpan(copyFrom, _position - copyFrom));
+                    decoded.Append(source[_position + 1]);
+                    Advance(2);
+                    copyFrom = _position;
+                    continue;
+                }
+                if (MatchEnd(end) != null)
+                    break;
+
+                Advance(1);
+            }
+            return decoded?.Append(source.AsSpan(copyFrom, _position - copyFrom)).ToString();
+        }
+
+        private Token<T> ReadCharacters(Definition<T> mode, SectionEnd? end)
+        {
+            var start = _position;
+            var line = _line;
+            var column = _column;
+            var copyFrom = start;
+            StringBuilder? decoded = null;
+            AppendCharacter();
+            while (_position < source.Length && (end == null || IsEscaped || MatchEnd(end.Value) == null))
+            {
+                if (!IsEscaped && MatchLiteral() is { } literal &&
+                    (tokenizer._keywords != null || literal.Definition is EndOfLine<T>))
+                    break;
+
+                if (!Matches(mode, PeekCharacter(), true))
+                    break;
+
+                AppendCharacter();
+            }
+
+            var raw = source[start.._position];
+            var value = decoded?.Append(source.AsSpan(copyFrom, _position - copyFrom)).ToString() ?? raw;
+            var definition = mode;
+            if (mode is CharacterRule<T> { IsIdentifier: true } &&
+                tokenizer._keywords!.TryGetValue(value, out var keyword))
+                definition = keyword;
+
+            var token = new Token<T>(definition, line, column);
+            token.SetText(raw, value);
+            return token;
+
+            void AppendCharacter()
+            {
+                if (IsEscaped)
+                {
+                    decoded ??= new StringBuilder();
+                    decoded.Append(source.AsSpan(copyFrom, _position - copyFrom));
+                    decoded.Append(source[_position + 1]);
+                    Advance(2);
+                    copyFrom = _position;
                 }
                 else
-                    _column += stringMatch.MatchText.Length;
-
-                if (stringMatch.Definition is Section<T> sectionMatch)
-                {
-                    if (sectionMatch.SectionTakesTokens)
-                    {
-                        // Subsection - recurse
-                        var section = DoTokenize(sectionMatch.EndTexts, sectionStart);
-                        current.Section.AddRange(section.Tokens);
-                        current.SetText(section.Text, section.InsideText);
-                    }
-                    else
-                        // Just capture text to this token
-                        CaptureSection(sectionMatch.EndTexts, current);
-                }
+                    Advance(1);
             }
-            else if (modeMatch != null)
-            {
-                // --- Matched a character mode token
-
-                if (current == null || modeMatch != current.Definition)
-                {
-                    // It's different. Flush the text and generate a new one.
-                    UpdateTokenText(current, sb);
-
-                    AddToResult(modeMatch, current = new Token<T>(modeMatch, _line, _column));
-                }
-
-                // Add text
-                sb.Append(_source[_position++]);
-                _column++;
-            }
-            else
-                throw new StringTokenizerException(
-                    $"Unexpected token '{_source[_position]}' near '{_source.Mid(_position, 30)}' at line {_line}, column {_column}");
-
-            end = _position;
         }
 
-        // Flush any existing text to the last token
-        UpdateTokenText(current, sb);
-
-        return new TokenizeResult(
-            result,
-            _source.Substring(start, _position - start),
-            _source.Substring(originalPosition, end - originalPosition)
-        );
-    }
-
-    /// <summary>
-    /// Capture text until a given list of end strings.
-    /// </summary>
-    private void CaptureSection(StringDefinitions endTexts, Token<T> token)
-    {
-        var sb = new StringBuilder();
-
-        while (_position < _source.Length)
+        private static bool Matches(Definition<T> definition, char character, bool continuation) => definition switch
         {
-            (string? Text, int End)? endText;
-            var c = _source[_position];
-            if (_escapeChars!.Contains(c))
-            {
-                _position++;
-                _column++;
-                if (_position >= _source.Length)
-                    throw new StringTokenizerException("Unexpected end of string", _position, _source);
+            Characters<T> legacy => legacy.IsMode(character),
+            CharacterRule<T> rule => continuation ? rule.Continue(character) : rule.Start(character),
+            _ => false
+        };
 
-                c = _source[_position];
-            }
-            else if ((endText = MatchEndText(endTexts, false)) != null)
-            {
-                var s = sb.ToString();
-                token.SetText(token.Text + s + endText.Value.Text, s);
-                return;
-            }
-            else if ((endText = MatchEndText(_endOfLine, true)) != null)
-            {
-                sb.Append(endText.Value.Text);
-                continue;
-            }
+        private bool IsEscaped => tokenizer._escapeChars.Count != 0 &&
+                                  tokenizer._escapeChars.Contains(source[_position]);
 
-            sb.Append(c);
-            _position++;
-            _column++;
-        }
-
-        throw new StringTokenizerException("Unexpected end of string", _position, _source);
-    }
-
-    private MatchResult? MatchStrings()
-    {
-        var c = _source[_position];
-
-        // Escape character?
-        var escape = _escapeChars!.Contains(c);
-        if (escape)
+        private char PeekCharacter()
         {
-            _position++;
-            if (_position >= _source.Length)
-                throw new StringTokenizerException("Unexpected end of string", _position, _source);
+            if (!IsEscaped)
+                return source[_position];
+            if (_position + 1 == source.Length)
+                throw Error("Incomplete escape sequence", _position, _line, _column);
 
-            c = c switch
-            {
-                '0' => '\0',
-                'r' => '\r',
-                'n' => '\n',
-                't' => '\t',
-                _ => _source[_position]
-            };
+            return source[_position + 1];
         }
 
-        // Try to match against text definitions first
-        if (!escape)
+        private LiteralMatch? MatchLiteral()
         {
-            foreach (var item in _strings[c])
+            foreach (var literal in tokenizer._literals[source[_position]])
             {
-                if (string.CompareOrdinal(_source, _position, item.MatchText, 0, item.MatchText.Length) == 0)
-                    return item;
+                if (MatchAt(literal.Text, _position))
+                    return literal;
             }
-        }
-
-        return null;
-    }
-
-    private Definition<T>? MatchModes(Definition<T>? current)
-    {
-        // Find all character classes that might apply
-        var candidates = _modes!.Where(m => m.IsMode(_source[_position])).ToList();
-
-        // Is the current mode among the candidates?
-        if (current != null && candidates.Contains(current))
-            return current;
-
-        return candidates.FirstOrDefault();
-    }
-
-    private (string? Text, int End)? MatchEndText(StringDefinitions? endTexts, bool forceEOL)
-    {
-        (string Match, bool EOL)? endText;
-        if (endTexts == null)
             return null;
-
-        if ((endText = endTexts.Match(_source, _position, _endOfLine)) != null)
-        {
-            var end = _position;
-            _position += endText.Value.Match.Length;
-
-            if (endText.Value.EOL || forceEOL)
-            {
-                _line++;
-                _column = 1;
-            }
-            else
-                _column += endText.Value.Match.Length;
-
-            return (endText.Value.Match, end);
         }
 
-        return null;
-    }
+        private string? MatchEnd(SectionEnd end)
+        {
+            if (end.Legacy != null)
+                return end.Legacy.Match(source, _position, tokenizer._lineEndings)?.Match;
+            if (end.LineComment)
+                return _position < source.Length ? MatchLineEnding() : null;
+            return MatchAt(end.Literal, _position) ? end.Literal : null;
+        }
 
-    private void UpdateTokenText(Token<T>? token, StringBuilder sb)
-    {
-        if (sb.Length > 0 && token != null && token.Text == null)
-            token.SetText(sb.ToString());
+        private bool MatchAt(string? text, int position) =>
+            text != null && source.AsSpan(position).StartsWith(text.AsSpan(), StringComparison.Ordinal);
 
-        sb.Clear();
+        private string? MatchLineEnding()
+        {
+            var standard = source[_position] switch
+            {
+                '\r' when _position + 1 < source.Length && source[_position + 1] == '\n' => "\r\n",
+                '\r' => "\r",
+                '\n' => "\n",
+                _ => null
+            };
+
+            foreach (var custom in tokenizer._customLineEndings[source[_position]])
+            {
+                if (standard != null && custom.Length <= standard.Length)
+                    break;
+                if (MatchAt(custom, _position))
+                    return custom;
+            }
+            return standard;
+        }
+
+        private void Advance(int length)
+        {
+            var end = _position + length;
+            while (_position < end)
+            {
+                if (_position >= _lineEndingEnd)
+                {
+                    var lineEnding = MatchLineEnding();
+                    if (lineEnding == null)
+                        _column++;
+                    else
+                    {
+                        _lineEndingEnd = _position + lineEnding.Length;
+                        _line++;
+                        _column = 1;
+                    }
+                }
+                _position++;
+            }
+        }
+
+        private StringTokenizerException Error(string message, int position, int line, int column) =>
+            new($"{message} at line {line}, column {column}", position, source)
+            {
+                Line = line,
+                Column = column
+            };
     }
 }

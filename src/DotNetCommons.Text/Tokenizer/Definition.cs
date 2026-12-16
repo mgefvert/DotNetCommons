@@ -100,7 +100,7 @@ public class Characters<T> : Definition<T> where T : struct
 }
 
 /// <summary>
-/// Define an escape character. Not actually used as a token, but for internal state-keeping.
+/// Treat the next character literally when scanning a character run or a raw section.
 /// </summary>
 public class Escape<T> : Definition<T> where T : struct
 {
@@ -176,8 +176,7 @@ public class Section<T> : Strings<T> where T : struct
 /// <summary>
 /// Class that encapsulates a series of strings, and optionally a reference to the
 /// EndOfLine definitions. Makes it easy to define a section with // as the starting part,
-/// and EndOfLine as the ending part. Or, optionally, to terminate a " section at the
-/// EndOfLine (and throwing an error).
+/// and EndOfLine as the ending part. A section with only an EndOfLine terminator can also end at EOF.
 ///
 /// Also, it automatically keeps the list of strings in descending order of length, which
 /// makes it easy to match against correctly.
@@ -210,7 +209,8 @@ public class StringDefinitions
                     return (endText, true);
 
         foreach (var endText in Strings)
-            if (string.CompareOrdinal(source, position, endText, 0, endText.Length) == 0)
+            if (!string.IsNullOrEmpty(endText) &&
+                string.CompareOrdinal(source, position, endText, 0, endText.Length) == 0)
                 return (endText, false);
 
         return null;

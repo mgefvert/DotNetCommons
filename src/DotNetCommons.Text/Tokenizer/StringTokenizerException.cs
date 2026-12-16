@@ -4,6 +4,8 @@ public class StringTokenizerException : Exception
 {
     public string? SourceText { get; set; }
     public int? Position { get; set; }
+    public int? Line { get; init; }
+    public int? Column { get; init; }
 
     public StringTokenizerException(string message) : base(message)
     {

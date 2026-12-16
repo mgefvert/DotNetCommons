@@ -8,12 +8,12 @@ public class Token
     private static Token? _empty;
 
     /// <summary>
-    /// Text captured by this token. Includes quotes and surrounding text.
+    /// Source text captured by this token, including delimiters and escape characters.
     /// </summary>
     public string? Text { get; set; }
 
     /// <summary>
-    /// Text captured by this token. Excludes surrounding quotes and similar.
+    /// Text inside the delimiters, with escapes interpreted according to the capture rule.
     /// </summary>
     public string? InsideText { get; set; }
 

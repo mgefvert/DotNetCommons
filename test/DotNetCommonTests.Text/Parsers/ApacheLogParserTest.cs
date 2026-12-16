@@ -19,16 +19,41 @@ public class ApacheLogParserTest
         var logs = _testData.Select(ApacheLogParser.Parse).ToList();
 
         Assert.HasCount(4, logs);
-        Assert.AreEqual("::1", logs[0].IP.ToString());
-        Assert.AreEqual("OPTIONS", logs[0].Method);
-        Assert.AreEqual("HTTP/1.0", logs[0].Protocol);
-        Assert.AreEqual("-", logs[0].Referer);
-        Assert.AreEqual(200, logs[0].ResponseCode);
-        Assert.AreEqual(125, logs[0].ResponseLength);
-        Assert.AreEqual("2017-03-13 05:53:46", logs[0].Time?.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss"));
-        Assert.AreEqual("*", logs[0].Url);
-        Assert.AreEqual("Apache/2.4.7 (Ubuntu) PHP/5.5.9-1ubuntu4.5 (internal dummy connection)", logs[0].UserAgent);
-        Assert.AreEqual("-", logs[0].UserName);
+        var first = logs[0];
+        Assert.IsNotNull(first);
+        Assert.AreEqual("::1", first.IP.ToString());
+        Assert.AreEqual("OPTIONS", first.Method);
+        Assert.AreEqual("HTTP/1.0", first.Protocol);
+        Assert.AreEqual("-", first.Referer);
+        Assert.AreEqual(200, first.ResponseCode);
+        Assert.AreEqual(125, first.ResponseLength);
+        Assert.AreEqual("2017-03-13 05:53:46", first.Time?.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss"));
+        Assert.AreEqual("*", first.Url);
+        Assert.AreEqual("Apache/2.4.7 (Ubuntu) PHP/5.5.9-1ubuntu4.5 (internal dummy connection)", first.UserAgent);
+        Assert.AreEqual("-", first.UserName);
+    }
+
+    [TestMethod]
+    [DataRow("\"-\" 200 125 \"-\" \"Agent\"")]
+    [DataRow("\"GET / HTTP/1.1\" abc 125 \"-\" \"Agent\"")]
+    [DataRow("\"GET / HTTP/1.1\" 200 125 \"-\" \"Agent")]
+    public void MalformedFields_ReturnNull(string fields)
+    {
+        var entry = ApacheLogParser.Parse("::1 - - [13/Mar/2017:06:53:46 +0100] " + fields);
+
+        Assert.IsNull(entry);
+    }
+
+    [TestMethod]
+    public void EscapedQuoteAndMissingResponseLength_AreParsed()
+    {
+        var entry = ApacheLogParser.Parse(
+            """::1 - - [13/Mar/2017:06:53:46 +0100] "GET / HTTP/1.1" 200 - "" "An \"agent\"" """);
+
+        Assert.IsNotNull(entry);
+        Assert.AreEqual("An \"agent\"", entry.UserAgent);
+        Assert.AreEqual("", entry.Referer);
+        Assert.IsNull(entry.ResponseLength);
     }
 
     [TestMethod]
