@@ -1,4 +1,4 @@
-﻿namespace DotNetCommonTests.EF.TestData;
+﻿namespace DotNetCommonTests.Text.DataReading;
 
 public enum CustomerType
 {

@@ -3,7 +3,7 @@
 ## Purpose and boundaries
 
 Parsing, matching and text-format helpers: Aho-Corasick, wildcards, natural sort, CSV, fixed-width records,
-tokenizer, shunting-yard, log/config parsers, `TextTools`, and small text-file readers in `Misc/`
+tokenizer, shunting-yard, log/config parsers, Markdown data reading, `TextTools`, and small text-file readers in `Misc/`
 (`FortuneCookieReader`). Same rule as core: **BCL only.** General string extension methods stay in core's
 `CommonStringExtensions`. This package is for algorithms and formats.
 
@@ -22,6 +22,8 @@ tokenizer, shunting-yard, log/config parsers, `TextTools`, and small text-file r
 - 2026-12-16: `FixedWidthConverter` writes missing nullable numbers as spaces when the built-in numeric field
   uses zero padding. Older all-zero records are interpreted as zero because they used identical bytes for zero
   and null. Direct calls to `FixedNumberAttribute` retain their padding and parse return conventions.
+- 2026-12-16: `MarkDownDataReader` moved here from EF because it binds data to CLR properties without EF.
+  Markdown defaults live in fenced blocks so each section can hold its description, defaults, and table together.
 
 ## Constraints and traps
 

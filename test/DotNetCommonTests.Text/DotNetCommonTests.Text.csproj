@@ -27,4 +27,8 @@
         <ProjectReference Include="..\..\src\DotNetCommons.Text\DotNetCommons.Text.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <EmbeddedResource Include="DataReading/Fixtures/*.md" />
+    </ItemGroup>
+
 </Project>

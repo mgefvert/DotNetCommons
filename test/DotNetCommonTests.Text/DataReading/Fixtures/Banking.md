@@ -10,12 +10,12 @@
 | -6        | 2          | 1004434309    | CreditLine  | -1,875.19  | @today      |
 | -7        | 2          | 1004434311    | CreditCard  | -9,882.33  | @today      |
 
-# Customer:default
+# Customer
 
+```
 CompanyName = @null
 Country     = US
-
-# Customer
+```
 
 | Id | FirstName | LastName | Email                 | Phone        | Address     | City         | State |
 |----|-----------|----------|-----------------------|--------------|-------------|--------------|-------|
