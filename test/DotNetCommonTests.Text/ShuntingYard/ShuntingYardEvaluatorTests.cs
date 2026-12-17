@@ -80,6 +80,29 @@ public class ShuntingYardEvaluatorTests
     }
 
     [TestMethod]
+    public void NestedCalls_WithZeroArgumentsAndSignedArguments()
+    {
+        _eval.AddFunction(new FunctionDefinition("ZERO", 0, _ => 0));
+        _eval.AddConstant("VALUE", 7);
+
+        _eval.Evaluate("min(value, -2)").Should().Be(-2.0);
+        _eval.Evaluate("max(1, zero())").Should().Be(1.0);
+        _eval.Evaluate("max(zero(), +2)").Should().Be(2.0);
+    }
+
+    [TestMethod]
+    [DataRow("1 2 +")]
+    [DataRow("max((1, 2), 3)")]
+    [DataRow("max(,1)")]
+    [DataRow("max(1,)")]
+    [DataRow("rnd(1)")]
+    [DataRow("1 + ()")]
+    public void ToPostfix_RejectsMisplacedOperandsAndArgumentSeparators(string expression)
+    {
+        Assert.ThrowsExactly<InvalidOperationException>(() => _eval.ToPostfix(_eval.Tokenize(expression)));
+    }
+
+    [TestMethod]
     public void Test_MismatchedParenthesesThrows()
     {
         Assert.ThrowsExactly<InvalidOperationException>(() => { _eval.Evaluate("(2 + 3"); });

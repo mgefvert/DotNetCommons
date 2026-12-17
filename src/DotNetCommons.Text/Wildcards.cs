@@ -27,7 +27,7 @@ public static class Wildcards
     /// <returns></returns>
     public static Regex ToRegex(string pattern, bool ignoreCase = false)
     {
-        return new Regex("^" + Regex.Escape(pattern).Replace("\\?", ".").Replace("\\*", ".*") + "$", 
+        return new Regex("\\A" + Regex.Escape(pattern).Replace("\\?", ".").Replace("\\*", ".*") + "\\z",
             ignoreCase ? RegexOptions.Singleline | RegexOptions.IgnoreCase : RegexOptions.Singleline);
     }
 }

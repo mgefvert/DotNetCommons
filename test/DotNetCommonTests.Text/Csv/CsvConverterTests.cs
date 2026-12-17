@@ -1,5 +1,6 @@
 using System.Text;
 using DotNetCommons.Text.Csv;
+using System.Globalization;
 
 namespace DotNetCommonTests.Text.Csv;
 
@@ -225,6 +226,83 @@ public class CsvConverterTests
     {
         var converter = new CsvConverter<SimplePerson>();
         Assert.ThrowsExactly<InvalidOperationException>(() => converter.Parse("Alice,30,9.5"));
+    }
+
+    [TestMethod]
+    public void Parse_UnterminatedQuotes_ThrowsFormatException()
+    {
+        var converter = new CsvConverter<SimplePerson>();
+        converter.ParseHeader("Name,Age");
+
+        Assert.ThrowsExactly<FormatException>(() => converter.Parse("\"name,42"));
+        Assert.AreEqual(42, converter.Parse("name,42").Age);
+    }
+
+    [TestMethod]
+    public void ParseHeader_FailureKeepsPreviousMapping()
+    {
+        var converter = new CsvConverter<SimplePerson>();
+        converter.ParseHeader("Age,Name");
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => converter.ParseHeader("Name,Unknown"));
+        var item = converter.Parse("42,Ada");
+
+        Assert.AreEqual(42, item.Age);
+        Assert.AreEqual("Ada", item.Name);
+    }
+
+    [TestMethod]
+    [DataRow("en-US", "fr-FR")]
+    [DataRow("fr-FR", "")]
+    public void ConvertAndParse_UnformattedNumberUsesConverterCulture(string currentCulture, string converterCulture)
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(currentCulture);
+            var converter = new CsvConverter<SimplePerson> { Culture = CultureInfo.GetCultureInfo(converterCulture) };
+            converter.ParseHeader(converter.ConvertHeader());
+
+            var item = converter.Parse(converter.Convert(new SimplePerson { Score = 1.25m }));
+
+            Assert.AreEqual(1.25m, item.Score);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    [TestMethod]
+    public async Task WriteAndRead_MultilineRecordPreservesLineEndingsAndQuotes()
+    {
+        const string name = "quoted \"name\"\r\nline two\nline three\rline four";
+        using var stream = new MemoryStream();
+        var converter = new CsvConverter<SimplePerson>();
+        await using (var writer = new StreamWriter(stream, Utf8, leaveOpen: true))
+            await converter.Write(writer, [new SimplePerson { Name = name, Age = 42 }, new SimplePerson { Name = "next" }]);
+
+        stream.Position = 0;
+        using var reader = new StreamReader(stream, Utf8);
+        await converter.ReadHeader(reader);
+
+        var item = await converter.ReadOne(reader);
+        Assert.IsNotNull(item);
+        Assert.AreEqual(name, item.Name);
+        Assert.AreEqual(42, item.Age);
+        Assert.AreEqual("next", (await converter.ReadOne(reader))?.Name);
+        Assert.IsNull(await converter.ReadOne(reader));
+    }
+
+    [TestMethod]
+    public async Task ReadHeader_SkipsCommentsWithUnpairedQuotes()
+    {
+        using var stream = new MemoryStream(Utf8.GetBytes(" # comment \"\rName,Age\rAda,42"));
+        using var reader = new StreamReader(stream, Utf8);
+        var converter = new CsvConverter<SimplePerson> { CommentCharacter = '#' };
+
+        await converter.ReadHeader(reader);
+        Assert.AreEqual(42, (await converter.ReadOne(reader))?.Age);
     }
 
     [TestMethod]

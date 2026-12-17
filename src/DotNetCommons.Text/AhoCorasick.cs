@@ -77,6 +77,7 @@ public class AhoCorasickTrie<T, TValue>
     /// Root of the trie. It has no value and no parent.
     /// </summary>
     private readonly Node<T, TValue> _root = new();
+    private bool _requiresBuild;
 
     /// <summary>
     /// Adds a word to the tree.
@@ -91,6 +92,7 @@ public class AhoCorasickTrie<T, TValue>
     /// <param name="value">The value that will be returned when the word is found.</param>
     public void Add(IEnumerable<T> word, TValue value)
     {
+        ArgumentNullException.ThrowIfNull(word);
         // start at the root
         var node = _root;
 
@@ -98,13 +100,20 @@ public class AhoCorasickTrie<T, TValue>
         // if a letter node doesn't exist, add it
         foreach (var c in word)
         {
-            var child = node[c] ?? (node[c] = new Node<T, TValue>(c, node));
+            var child = node[c];
+            if (child == null)
+            {
+                child = new Node<T, TValue>(c, node);
+                node[c] = child;
+                _requiresBuild = true;
+            }
             node = child;
         }
 
         // mark the end of the branch
         // by adding a value that will be returned when this word is found in a text
-        node.Values.Add(value);
+        if (node != _root)
+            node.Values.Add(value);
     }
 
 
@@ -141,6 +150,7 @@ public class AhoCorasickTrie<T, TValue>
             if (node.Fail == node)
                 node.Fail = _root;
         }
+        _requiresBuild = false;
     }
 
     /// <summary>
@@ -148,8 +158,13 @@ public class AhoCorasickTrie<T, TValue>
     /// </summary>
     /// <param name="text">The text to search in.</param>
     /// <returns>The values that were added for the found words.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if new branches were added after the last build.</exception>
     public IEnumerable<TValue> Find(IEnumerable<T> text)
     {
+        ArgumentNullException.ThrowIfNull(text);
+        if (_requiresBuild)
+            throw new InvalidOperationException("Build must be called before searching a trie with new branches.");
+
         var node = _root;
 
         foreach (var c in text)
@@ -216,7 +231,7 @@ public class AhoCorasickTrie<T, TValue>
         /// <returns>Child node.</returns>
         public Node<TNode, TNodeValue> this[TNode c]
         {
-            get => _children.ContainsKey(c) ? _children[c] : null;
+            get => _children.TryGetValue(c, out var child) ? child : null;
             set => _children[c] = value;
         }
 

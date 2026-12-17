@@ -5,8 +5,6 @@ namespace DotNetCommons.Text.FixedWidth;
 
 public class FixedStringAttribute : FixedWidthAttribute
 {
-    private HashSet<char>? _allowedChars;
-
     public string? AllowedChars { get; set; }
     public string? Format { get; set; }
     public bool UpperCase { get; set; }
@@ -22,13 +20,12 @@ public class FixedStringAttribute : FixedWidthAttribute
         if (UpperCase)
             result = result.ToUpper();
 
-        if (AllowedChars != null)
+        if (AllowedChars is { } allowedChars)
         {
-            _allowedChars ??= new HashSet<char>(AllowedChars);
-
             var sb = new StringBuilder(result.Length);
-            foreach (var c in result.Where(c => _allowedChars.Contains(c)))
-                sb.Append(c);
+            foreach (var c in result)
+                if (allowedChars.Contains(c))
+                    sb.Append(c);
 
             result = sb.ToString();
         }

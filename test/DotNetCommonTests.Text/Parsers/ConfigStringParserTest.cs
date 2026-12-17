@@ -20,6 +20,31 @@ public class ConfigStringParserTest
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Parse_SkipsEmptyEntriesAndKeepsQuotedSegments(bool allowSpaces)
+    {
+        var cfg = new ConfigStringParser(allowSpacesInKeywords: allowSpaces).Parse(
+            """;;a=pre"one;two"post; ;b=2;""");
+
+        Assert.HasCount(2, cfg);
+        Assert.AreEqual("preone;twopost", cfg["a"]);
+        Assert.AreEqual("2", cfg["b"]);
+    }
+
+    [TestMethod]
+    public void Parse_MatchesCompleteCustomSeparator()
+    {
+        var cfg = new ConfigStringParser("||", allowSingleKeywords: true).Parse(
+            """||a=x|y||b="x||y"||flag||""");
+
+        Assert.HasCount(3, cfg);
+        Assert.AreEqual("x|y", cfg["a"]);
+        Assert.AreEqual("x||y", cfg["b"]);
+        Assert.AreEqual("true", cfg["flag"]);
+    }
+
+    [TestMethod]
     public void Parse_WithQuotes_Works()
     {
         var cfg = new ConfigStringParser(allowSpacesInKeywords: true).Parse(

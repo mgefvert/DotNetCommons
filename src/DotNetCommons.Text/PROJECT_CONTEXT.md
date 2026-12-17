@@ -19,6 +19,9 @@ tokenizer, shunting-yard, log/config parsers, `TextTools`, and small text-file r
   keywords against whole identifiers. The constructor keeps legacy character-run precedence for existing grammars.
 - 2026-12-16: `ApacheLogParser` stays public as a small combined access-log parser and an example of fluent
   tokenizer configuration.
+- 2026-12-16: `FixedWidthConverter` writes missing nullable numbers as spaces when the built-in numeric field
+  uses zero padding. Older all-zero records are interpreted as zero because they used identical bytes for zero
+  and null. Direct calls to `FixedNumberAttribute` retain their padding and parse return conventions.
 
 ## Constraints and traps
 

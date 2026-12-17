@@ -21,40 +21,37 @@ public class ConfigStringParser
         Equal
     }
 
-    private readonly List<Definition<Token>> _definitions = [];
+    private readonly StringTokenizer<Token> _tokenizer;
 
     public ConfigStringParser(string separator = ";", bool allowSingleKeywords = false, bool allowSpacesInKeywords = false)
     {
         _allowSingleKeywords = allowSingleKeywords;
 
-        var chars = new Characters<Token>(Token.Text, false)
-            .Add(TokenMode.Letter, TokenMode.Digit, TokenMode.Symbols)
-            .Except(separator + "=");
-
-        if (allowSpacesInKeywords)
-            chars.Add(TokenMode.Whitespace);
-        
-        _definitions.Add(chars);
-
-        _definitions.Add(new Strings<Token>(Token.Separator, separator, false));
-        _definitions.Add(new Strings<Token>(Token.Equal, "=", false));
-        _definitions.Add(new Section<Token>(Token.Quote, "\"", "\"", false, false));
-        
+        var builder = StringTokenizer<Token>.Configure()
+            .Literal(Token.Separator, separator)
+            .Characters(Token.Text, c => char.IsLetterOrDigit(c) || char.IsPunctuation(c) ||
+                                         char.IsSymbol(c) || (allowSpacesInKeywords && char.IsWhiteSpace(c)));
+        if (separator != "=")
+            builder.Literal(Token.Equal, "=");
+        if (separator != "\"")
+            builder.Quoted(Token.Quote, '"');
         if (!allowSpacesInKeywords)
-            _definitions.Add(new Strings<Token>(Token.Whitespace, " ", true));
+            builder.Characters(Token.Whitespace, c => c == ' ', discard: true);
+
+        _tokenizer = builder.Build();
     }
 
     public Dictionary<string, string> Parse(string text)
     {
-        var tokenizer = new StringTokenizer<Token>(_definitions.ToArray());
-        var tokens = tokenizer.Tokenize(text);
+        var tokens = _tokenizer.Tokenize(text);
 
         var result = new Dictionary<string, string>();
         var items = tokens.Split(Token.Separator);
         foreach (var item in items)
         {
-            if (!item.Any())
-                break;
+            if (item.Count == 0 ||
+                (item.Count == 1 && item[0].Id == Token.Text && string.IsNullOrWhiteSpace(item[0].Text)))
+                continue;
 
             var key = item.Consume(false, Token.Text);
             if (key == null)

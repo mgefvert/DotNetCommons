@@ -26,6 +26,21 @@ namespace DotNetCommonTests.Text;
 public class Tests
 {
     [TestMethod]
+    public void Find_RequiresBuildAfterAddingNewBranches()
+    {
+        var trie = new AhoCorasickTrie();
+        trie.Add("she");
+        Assert.ThrowsExactly<InvalidOperationException>(() => trie.Find("she").ToArray());
+        trie.Build();
+
+        trie.Add("he");
+        Assert.ThrowsExactly<InvalidOperationException>(() => trie.Find("she").ToArray());
+        trie.Build();
+
+        CollectionAssert.AreEqual(new[] { "she", "he" }, trie.Find("she").ToArray());
+    }
+
+    [TestMethod]
     public void HelloWorld()
     {
         const string text = "hello and welcome to this beautiful world!";

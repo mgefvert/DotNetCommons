@@ -1,5 +1,7 @@
 ﻿using System.Text;
 
+using System.Text.Unicode;
+
 // Written by Mats Gefvert
 // Distributed under MIT License: https://opensource.org/licenses/MIT
 // ReSharper disable UnusedMember.Global
@@ -8,7 +10,7 @@ namespace DotNetCommons.Text;
 
 public static class TextTools
 {
-    public static readonly Encoding Win1252 = Encoding.GetEncoding(1252);
+    public static readonly Encoding Win1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
 
     private static readonly string?[] HighBitsTranslate =
     [
@@ -60,6 +62,7 @@ public static class TextTools
     /// <returns></returns>
     public static Encoding DetermineEncoding(byte[] buffer)
     {
+        ArgumentNullException.ThrowIfNull(buffer);
         return DetermineEncoding(buffer, 0, buffer.Length);
     }
 
@@ -73,21 +76,12 @@ public static class TextTools
     /// <returns></returns>
     public static Encoding DetermineEncoding(byte[] buffer, int offset, int length)
     {
-        var highBits = false;
-        for (int i = offset; i < offset + length; i++)
-            if (buffer[i] >= 128)
-            {
-                highBits = true;
-                break;
-            }
+        var bytes = GetByteRange(buffer, offset, length);
+        foreach (var value in bytes)
+            if (value >= 128)
+                return Utf8.IsValid(bytes) ? Encoding.UTF8 : Win1252;
 
-        if (highBits == false)
-            return Encoding.ASCII;
-
-        if (InternalValidateUtf8(buffer, offset, length))
-            return Encoding.UTF8;
-
-        return Win1252;
+        return Encoding.ASCII;
     }
 
     /// <summary>
@@ -99,14 +93,14 @@ public static class TextTools
     /// <returns></returns>
     public static int FindWordBreak(string text, int maxLength)
     {
-        var i = Math.Min(text.Length - 1, maxLength);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentOutOfRangeException.ThrowIfNegative(maxLength);
+        if (text.Length <= maxLength)
+            return text.Length;
 
-        while (i > 1)
-        {
+        for (var i = maxLength; i > 0; i--)
             if (char.IsWhiteSpace(text[i]))
                 return i;
-            i--;
-        }
 
         return maxLength;
     }
@@ -118,7 +112,8 @@ public static class TextTools
     /// <returns></returns>
     public static bool IsUtf8Valid(byte[] data)
     {
-        return InternalValidateUtf8(data, 0, data.Length);
+        ArgumentNullException.ThrowIfNull(data);
+        return Utf8.IsValid(data);
     }
 
     /// <summary>
@@ -130,7 +125,7 @@ public static class TextTools
     /// <returns></returns>
     public static bool IsUtf8Valid(byte[] data, int offset, int length)
     {
-        return InternalValidateUtf8(data, offset, length);
+        return Utf8.IsValid(GetByteRange(data, offset, length));
     }
 
     /// <summary>
@@ -226,11 +221,14 @@ public static class TextTools
     /// <returns></returns>
     public static List<string> WordWrap(string? text, int width, int indent = 0)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(Math.Abs((long)indent), width, nameof(indent));
+
         var indentFirst = indent < 0 ? new string(' ', -indent) : "";
         var indentNext = indent > 0 ? new string(' ', indent) : "";
 
-        var maxLength = width - 1;
-        if (string.IsNullOrEmpty(text) || text.Length < maxLength)
+        var maxLength = Math.Max(1, width - 1);
+        if (string.IsNullOrEmpty(text) || text.Length + indentFirst.Length < maxLength)
             return [indentFirst + text];
 
         var result = new List<string>();
@@ -244,7 +242,7 @@ public static class TextTools
                 break;
             }
 
-            var n = FindWordBreak(text, maxLength - indentString.Length);
+            var n = FindWordBreak(text, Math.Max(1, maxLength - indentString.Length));
             result.Add(indentString + text.Mid(0, n).TrimEnd());
             text = text.Mid(n).TrimStart();
         }
@@ -252,125 +250,13 @@ public static class TextTools
         return result;
     }
 
-    private static bool InternalValidateUtf8(byte[] data, int offset, int length)
+    private static ReadOnlySpan<byte> GetByteRange(byte[] data, int offset, int length)
     {
-        int i = offset, len = offset + length;
-
-        while (i < len)
-        {
-            if (data[i] <= 0x7F) /* 00..7F */
-            {
-                i++;
-                continue;
-            }
-
-            if (data[i] >= 0xC2 && data[i] <= 0xDF) /* C2..DF 80..BF */
-            {
-                if (i + 1 >= len)
-                    return false;
-                if (data[i + 1] < 0x80 || data[i + 1] > 0xBF)
-                    return false;
-
-                i += 2;
-                continue;
-            }
-
-            if (data[i] == 0xE0) /* E0 A0..BF 80..BF */
-            {
-                if (i + 2 >= len)
-                    return false;
-                if (data[i + 1] < 0xA0 || data[i + 1] > 0xBF)
-                    return false;
-                if (data[i + 2] < 0x80 || data[i + 2] > 0xBF)
-                    return false;
-
-                i += 3;
-                continue;
-            }
-
-            if (data[i] >= 0xE1 && data[i] <= 0xEC) /* E1..EC 80..BF 80..BF */
-            {
-                if (i + 2 >= len)
-                    return false;
-                if (data[i + 1] < 0x80 || data[i + 1] > 0xBF)
-                    return false;
-                if (data[i + 2] < 0x80 || data[i + 2] > 0xBF)
-                    return false;
-
-                i += 3;
-                continue;
-            }
-
-            if (data[i] == 0xED) /* ED 80..9F 80..BF */
-            {
-                if (i + 2 >= len)
-                    return false;
-                if (data[i + 1] < 0x80 || data[i + 1] > 0x9F)
-                    return false;
-                if (data[i + 2] < 0x80 || data[i + 2] > 0xBF)
-                    return false;
-
-                i += 3;
-                continue;
-            }
-
-            if (data[i] >= 0xEE && data[i] <= 0xEF) /* EE..EF 80..BF 80..BF */
-            {
-                if (i + 2 >= len)
-                    return false;
-                if (data[i + 1] < 0x80 || data[i + 1] > 0xBF)
-                    return false;
-                if (data[i + 2] < 0x80 || data[i + 2] > 0xBF)
-                    return false;
-                i += 3;
-                continue;
-            }
-
-            if (data[i] == 0xF0) /* F0 90..BF 80..BF 80..BF */
-            {
-                if (i + 3 >= len)
-                    return false;
-                if (data[i + 1] < 0x90 || data[i + 1] > 0xBF)
-                    return false;
-                if (data[i + 2] < 0x80 || data[i + 2] > 0xBF)
-                    return false;
-                if (data[i + 3] < 0x80 || data[i + 3] > 0xBF)
-                    return false;
-                i += 4;
-                continue;
-            }
-
-            if (data[i] >= 0xF1 && data[i] <= 0xF3) /* F1..F3 80..BF 80..BF 80..BF */
-            {
-                if (i + 3 >= len)
-                    return false;
-                if (data[i + 1] < 0x80 || data[i + 1] > 0xBF)
-                    return false;
-                if (data[i + 2] < 0x80 || data[i + 2] > 0xBF)
-                    return false;
-                if (data[i + 3] < 0x80 || data[i + 3] > 0xBF)
-                    return false;
-                i += 4;
-                continue;
-            }
-
-            if (data[i] == 0xF4) /* F4 80..8F 80..BF 80..BF */
-            {
-                if (i + 3 >= len)
-                    return false;
-                if (data[i + 1] < 0x80 || data[i + 1] > 0x8F)
-                    return false;
-                if (data[i + 2] < 0x80 || data[i + 2] > 0xBF)
-                    return false;
-                if (data[i + 3] < 0x80 || data[i + 3] > 0xBF)
-                    return false;
-                i += 4;
-                continue;
-            }
-
-            return false;
-        }
-
-        return true;
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, data.Length);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, data.Length - offset);
+        return data.AsSpan(offset, length);
     }
 }

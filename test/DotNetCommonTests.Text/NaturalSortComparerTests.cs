@@ -5,6 +5,30 @@ namespace DotNetCommonTests.Text;
 [TestClass]
 public class NaturalSortComparerTests
 {
+    [TestMethod]
+    [DataRow("file9223372036854775808", "file2", 1)]
+    [DataRow("file184467440737095516161", "file184467440737095516162", -1)]
+    [DataRow("file00001", "file1x", -1)]
+    [DataRow("file\u0662", "file10", -1)]
+    [DataRow("file\U0001D7D9", "file2", -1)]
+    public void Compare_LongAndUnicodeNumbers(string left, string right, int expected)
+    {
+        var comparer = new NaturalSortComparer(true);
+
+        Assert.AreEqual(expected, Math.Sign(comparer.Compare(left, right)));
+        Assert.AreEqual(-expected, Math.Sign(comparer.Compare(right, left)));
+    }
+
+    [TestMethod]
+    public void Compare_MixedDigitScriptsAndTextUseAConsistentOrder()
+    {
+        var comparer = new NaturalSortComparer(true);
+        var sorted = new[] { "2000", "\u0661", "A" }.OrderBy(x => x, comparer).ToArray();
+
+        CollectionAssert.AreEqual(new[] { "\u0661", "2000", "A" }, sorted);
+        Assert.AreEqual(-1, Math.Sign(comparer.Compare("\u0661", "A")));
+    }
+
     private readonly NaturalSortComparer _comparerIc = new(false);
     private readonly NaturalSortComparer _comparerCs = new(true);
 

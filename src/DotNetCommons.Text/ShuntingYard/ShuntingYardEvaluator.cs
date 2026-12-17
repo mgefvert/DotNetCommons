@@ -130,8 +130,8 @@ public class ShuntingYardEvaluator
     /// </summary>
     public ShuntingYardEvaluator()
     {
-        _constants = DefaultConstants.ToDictionary(x => x.Key, x => x.Value);
-        _functions = DefaultFunctions.ToDictionary(x => x.Name);
+        _constants = new Dictionary<string, double>(DefaultConstants, StringComparer.OrdinalIgnoreCase);
+        _functions = DefaultFunctions.ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -148,8 +148,7 @@ public class ShuntingYardEvaluator
     }
 
     /// <summary>
-    /// Adds a custom zero-arity function with the specified name and implementation to the evaluator.
-    /// These functions take no arguments and return a double value.
+    /// Adds a custom function with the specified name, arity, and implementation to the evaluator.
     /// </summary>
     /// <param name="function">The function definition to add.</param>
     public void AddFunction(FunctionDefinition function)
@@ -184,16 +183,16 @@ public class ShuntingYardEvaluator
         // Process identifiers (constants and functions)
         foreach (var token in result.Where(x => x.Id == ShuntingYardToken.Identifier))
         {
-            var name = token.Text?.ToLowerInvariant();
+            var name = token.Text!;
 
             // Check if it's a constant
-            if (_constants.TryGetValue(name!, out var value))
+            if (_constants.TryGetValue(name, out var value))
             {
                 token.Id  = ShuntingYardToken.Number;
                 token.Tag = value;
             }
             // Check if it's a function
-            else if (_functions.TryGetValue(name!, out var function))
+            else if (_functions.TryGetValue(name, out var function))
             {
                 token.Id  = ShuntingYardToken.Function;
                 token.Tag = function;
@@ -202,41 +201,17 @@ public class ShuntingYardEvaluator
                 throw InvalidOp($"Unknown identifier '{token.Text}' at {token.Line}:{token.Column}");
         }
 
-        // Process identifiers (constants)
-        foreach (var token in result.Where(x => x.Id == ShuntingYardToken.Identifier))
-        {
-            var constantName = token.Text?.ToLowerInvariant();
-            if (DefaultConstants.TryGetValue(constantName!, out var value))
-            {
-                token.Id  = ShuntingYardToken.Number;
-                token.Tag = value;
-            }
-            else
-                throw InvalidOp($"Unknown identifier '{token.Text}' at {token.Line}:{token.Column}");
-        }
-
-        // Rewrite the token stream to handle special cases
         for (var i = 0; i < result.Count;)
         {
-            if (result.IsToken(i, ShuntingYardToken.Operator, "-") && result.IsToken(i + 1, ShuntingYardToken.Number))
+            var token = result[i];
+            if (token.Id == ShuntingYardToken.Operator && token.Text is "+" or "-" &&
+                result.IsToken(i + 1, ShuntingYardToken.Number) &&
+                (i == 0 || result[i - 1].Id is ShuntingYardToken.Operator or ShuntingYardToken.LeftParen or ShuntingYardToken.Comma))
             {
-                // Must be preceded by either by an operator, a left paren, or the start of the expression
-                if (i == 0 || result.IsToken(i - 1, ShuntingYardToken.Operator) || result.IsToken(i - 1, ShuntingYardToken.LeftParen))
-                {
-                    result.RemoveAt(i);
+                result.RemoveAt(i);
+                if (token.Text == "-")
                     result[i].Tag = -(double)(result[i].Tag ?? throw InvalidOp("Expected Tag to hold value"));
-                    continue;
-                }
-            }
-
-            // Rewrite unary plus (just remove it)
-            if (result.IsToken(i, ShuntingYardToken.Operator, "+") && result.IsToken(i + 1, ShuntingYardToken.Number))
-            {
-                if (i == 0 || result.IsToken(i - 1, ShuntingYardToken.Operator) || result.IsToken(i - 1, ShuntingYardToken.LeftParen))
-                {
-                    result.RemoveAt(i); // Drop the unary plus
-                    continue;
-                }
+                continue;
             }
 
             // Verify that any function must always be followed by a LeftParen
@@ -261,70 +236,80 @@ public class ShuntingYardEvaluator
     /// in the input.</exception>
     public TokenList<ShuntingYardToken> ToPostfix(TokenList<ShuntingYardToken> tokens)
     {
-        var output        = new TokenList<ShuntingYardToken>();
-        var stack         = new Stack<Token<ShuntingYardToken>>();
-        var argumentCount = new Stack<int>(); // Track number of arguments for functions
+        var output = new TokenList<ShuntingYardToken>();
+        var stack = new Stack<Token<ShuntingYardToken>>();
+        var separators = new Stack<int?>(); // A null entry denotes grouping parentheses.
+        ShuntingYardToken? previous = null;
+        var expectsOperand = true;
 
         foreach (var token in tokens)
         {
+            if (previous == ShuntingYardToken.Function && token.Id != ShuntingYardToken.LeftParen)
+                throw InvalidOp("A function must be followed by an opening parenthesis");
+
             switch (token.Id)
             {
                 case ShuntingYardToken.Number:
+                    if (!expectsOperand)
+                        throw Unexpected(token);
                     output.Add(token);
+                    expectsOperand = false;
                     break;
 
                 case ShuntingYardToken.Function:
+                    if (!expectsOperand)
+                        throw Unexpected(token);
                     stack.Push(token);
-                    argumentCount.Push(0); // Initialize argument counter for this function
                     break;
 
                 case ShuntingYardToken.Operator:
+                    if (token.Text == null || !Operators.TryGetValue(token.Text, out var current) ||
+                        expectsOperand != (token.Text == "!"))
+                        throw Unexpected(token);
+
                     while (stack.Count > 0 && stack.Peek().Id == ShuntingYardToken.Operator)
                     {
-                        var top      = stack.Peek();
-                        var currPrec = Operators[token.Text!].precedence;
-                        var topPrec  = Operators[top.Text!].precedence;
-                        var isRight  = Operators[token.Text!].rightAssociative;
+                        var top = Operators[stack.Peek().Text!];
 
-                        if ((isRight && currPrec < topPrec) || (!isRight && currPrec <= topPrec))
+                        if (current.precedence < top.precedence ||
+                            (!current.rightAssociative && current.precedence == top.precedence))
                             output.Add(stack.Pop());
                         else
                             break;
                     }
 
                     stack.Push(token);
+                    expectsOperand = true;
                     break;
 
                 case ShuntingYardToken.LeftParen:
+                    if (!expectsOperand)
+                        throw Unexpected(token);
                     stack.Push(token);
+                    separators.Push(previous == ShuntingYardToken.Function ? 0 : null);
                     break;
 
                 case ShuntingYardToken.Comma:
-                    while (stack.Count > 0 && stack.Peek().Id != ShuntingYardToken.LeftParen)
-                        output.Add(stack.Pop());
-
-                    if (stack.Count == 0)
-                        throw InvalidOp("Mismatched parentheses");
-
-                    if (argumentCount.Count > 0)
-                        argumentCount.Push(argumentCount.Pop() + 1);
+                    if (expectsOperand || !separators.TryPop(out var count) || count == null)
+                        throw Unexpected(token);
+                    FlushGroupOperators();
+                    separators.Push(count + 1);
+                    expectsOperand = true;
                     break;
 
                 case ShuntingYardToken.RightParen:
-                    while (stack.Count > 0 && stack.Peek().Id != ShuntingYardToken.LeftParen)
-                        output.Add(stack.Pop());
-
-                    if (stack.Count == 0 || stack.Peek().Id != ShuntingYardToken.LeftParen)
+                    if (!separators.TryPop(out var commaCount))
                         throw InvalidOp("Mismatched parentheses");
+                    if (expectsOperand && (commaCount == null || previous != ShuntingYardToken.LeftParen))
+                        throw Unexpected(token);
 
-                    stack.Pop(); // discard the left paren
-
-                    // If the token at the top of the stack is a function token, pop it onto the output queue
-                    if (stack.Count > 0 && stack.Peek().Id == ShuntingYardToken.Function)
+                    FlushGroupOperators();
+                    stack.Pop();
+                    if (commaCount != null)
                     {
-                        var func    = stack.Pop();
+                        var func = stack.Pop();
                         var funcDef = (FunctionDefinition)(func.Tag ?? throw InvalidOp("Expected Tag to hold function definition"));
-                        var args    = funcDef.Arity == 0 ? 0 : argumentCount.Pop() + 1; // Only add 1 for non-zero arity functions
+                        var args = expectsOperand ? 0 : commaCount.Value + 1;
 
                         if (args != funcDef.Arity)
                             throw InvalidOp($"Function {funcDef.Name} expects {funcDef.Arity} arguments but got {args}");
@@ -332,24 +317,33 @@ public class ShuntingYardEvaluator
                         output.Add(func);
                     }
 
+                    expectsOperand = false;
                     break;
                 default:
-                    throw InvalidOp($"Unexpected token '{token.Id}' at {token.Line}:{token.Column}");
+                    throw Unexpected(token);
             }
+
+            previous = token.Id;
         }
+
+        if (separators.Count != 0)
+            throw InvalidOp("Mismatched parentheses");
+        if (expectsOperand && previous != null)
+            throw InvalidOp("Expected an operand at the end of the expression");
 
         while (stack.Count > 0)
-        {
-            if (stack.Peek().Id is ShuntingYardToken.LeftParen or ShuntingYardToken.RightParen)
-            {
-                var token = stack.Pop();
-                throw InvalidOp($"Mismatched parentheses at {token.Line}:{token.Column}");
-            }
-
             output.Add(stack.Pop());
-        }
 
         return output;
+
+        void FlushGroupOperators()
+        {
+            while (stack.Peek().Id == ShuntingYardToken.Operator)
+                output.Add(stack.Pop());
+        }
+
+        InvalidOperationException Unexpected(Token<ShuntingYardToken> token) =>
+            InvalidOp($"Unexpected token '{token.Text}' at {token.Line}:{token.Column}");
     }
 
     /// <summary>

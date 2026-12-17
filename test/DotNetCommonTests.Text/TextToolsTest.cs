@@ -6,12 +6,6 @@ namespace DotNetCommonTests.Text;
 [TestClass]
 public class TextToolsTest
 {
-    [TestInitialize]
-    public void Setup()
-    {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-    }
-
     [TestMethod]
     public void TestAsciify()
     {
@@ -24,8 +18,31 @@ public class TextToolsTest
     public void TestDetermineEncoding()
     {
         Assert.AreEqual(Encoding.ASCII, TextTools.DetermineEncoding(Encoding.Default.GetBytes("Abcdefgh")));
-        Assert.AreEqual(Encoding.GetEncoding(1252), TextTools.DetermineEncoding(Encoding.GetEncoding(1252).GetBytes("Åäurg!")));
+        Assert.AreEqual(1252, TextTools.DetermineEncoding([0xc5, 0xe4]).CodePage);
         Assert.AreEqual(Encoding.UTF8, TextTools.DetermineEncoding(Encoding.UTF8.GetBytes("Åäurg!")));
+    }
+
+    [TestMethod]
+    public void EncodingChecks_ValidateAndRespectSlices()
+    {
+        byte[] bytes = [0xff, 0xc3, 0xa9, 0xff];
+        Assert.IsTrue(TextTools.IsUtf8Valid(bytes, 1, 2));
+        Assert.IsFalse(TextTools.IsUtf8Valid(bytes, 1, 1));
+        Assert.IsTrue(TextTools.IsUtf8Valid(bytes, bytes.Length, 0));
+        Assert.AreEqual(Encoding.UTF8, TextTools.DetermineEncoding(bytes, 1, 2));
+        Assert.AreEqual(1252, TextTools.DetermineEncoding(bytes, 1, 1).CodePage);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TextTools.IsUtf8Valid(bytes, 0, -1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TextTools.DetermineEncoding(bytes, 1, int.MaxValue));
+    }
+
+    [TestMethod]
+    public void WordWrap_NarrowWidthsAlwaysAdvance()
+    {
+        CollectionAssert.AreEqual(new[] { "a", "b", "c" }, TextTools.WordWrap("abc", 1));
+        CollectionAssert.AreEqual(new[] { "ab", "  c", "  d" }, TextTools.WordWrap("abcd", 3, 2));
+        Assert.AreEqual(1, TextTools.FindWordBreak("a bc", 3));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TextTools.WordWrap("abc", 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TextTools.WordWrap("abc", 4, -4));
     }
 
     [TestMethod]

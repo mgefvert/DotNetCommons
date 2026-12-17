@@ -6,6 +6,16 @@ namespace DotNetCommonTests.Text.FixedWidth;
 [TestClass]
 public class FixedStringAttributeTests
 {
+    [TestMethod]
+    public void FormatValue_UsesUpdatedAllowedChars()
+    {
+        var attribute = new FixedStringAttribute(1, 2) { AllowedChars = "a" };
+        Assert.AreEqual("a ", attribute.FormatValue("ab", CultureInfo.InvariantCulture));
+
+        attribute.AllowedChars = "b";
+        Assert.AreEqual("b ", attribute.FormatValue("ab", CultureInfo.InvariantCulture));
+    }
+
     private readonly CultureInfo _culture = CultureInfo.InvariantCulture;
 
     [TestMethod]

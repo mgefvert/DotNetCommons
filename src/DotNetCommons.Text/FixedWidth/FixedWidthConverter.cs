@@ -15,6 +15,7 @@ public class FixedWidthConverter
         public required Type ValueType { get; init; }
         public required bool IsNullable { get; init; }
         public required bool IsNonNullableNumeric { get; init; }
+        public required FixedNumberAttribute? BuiltInNumber { get; init; }
         public required Func<object, object?> Getter { get; init; }
         public required Action<object, object?> Setter { get; init; }
         public int StartIndex { get; set; }
@@ -79,6 +80,9 @@ public class FixedWidthConverter
             ValueType = valueType,
             IsNullable = isNullable,
             IsNonNullableNumeric = valueType.IsNumeric() && !isNullable,
+            BuiltInNumber = attr.GetType() == typeof(FixedNumberAttribute) || attr.GetType() == typeof(FixedMoneyAttribute)
+                ? (FixedNumberAttribute)attr
+                : null,
             Getter = CreateGetter(property),
             Setter = CreateSetter(property),
         };
@@ -111,7 +115,10 @@ public class FixedWidthConverter
 
         var valueType = Nullable.GetUnderlyingType(propertyType)!;
         var constructor = propertyType.GetConstructor([valueType])!;
-        return Expression.New(constructor, Expression.Convert(value, valueType));
+        return Expression.Condition(
+            Expression.Equal(value, Expression.Constant(null)),
+            Expression.Default(propertyType),
+            Expression.New(constructor, Expression.Convert(value, valueType)));
     }
 
     public string Convert<T>(T item)
@@ -124,6 +131,10 @@ public class FixedWidthConverter
         foreach (var f in info)
         {
             var value = f.Getter(item!);
+            // The record is already filled with spaces. Keep missing nullable numbers distinct from zero.
+            if (value == null && f.IsNullable && f.BuiltInNumber is { DefaultValue: null, Pad: '0' })
+                continue;
+
             var s = f.Attr.FormatValue(value, Culture);
 
             if (s.Length != f.Length)
@@ -145,7 +156,9 @@ public class FixedWidthConverter
         foreach (var f in info)
         {
             var s = GetFieldData(data, f);
-            var value = f.Attr.Parse(s, Culture);
+            var value = f.BuiltInNumber != null
+                ? f.BuiltInNumber.ParseNumber(s, Culture, f.ValueType)
+                : f.Attr.Parse(s, Culture);
 
             if (value == null && f.IsNonNullableNumeric)
                 value = 0;

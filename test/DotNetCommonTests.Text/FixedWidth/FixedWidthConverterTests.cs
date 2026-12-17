@@ -28,6 +28,53 @@ public class FixedWidthConverterTests
         public string? Name { get; set; }
     }
 
+    public class ExactNumbers
+    {
+        [FixedNumber(1, 20)]
+        public long Integer { get; set; }
+
+        [FixedMoney(21, 25)]
+        public decimal Amount { get; set; }
+    }
+
+    public class NullableFields
+    {
+        [FixedNumber(1, 5)]
+        public int? Count { get; set; }
+
+        [FixedDate(6, 8)]
+        public DateTime? Date { get; set; }
+    }
+
+    [TestMethod]
+    public void RoundTrip_IntegralAndMoneyValuesKeepTheirPrecision()
+    {
+        var converter = new FixedWidthConverter();
+        var item = new ExactNumbers { Integer = 9_007_199_254_740_993, Amount = 123_456_789_012_345_678_901.23m };
+
+        var record = converter.Convert(item);
+        var result = converter.Parse<ExactNumbers>(record);
+
+        Assert.AreEqual("00009007199254740993" + "0012345678901234567890123", record);
+        Assert.AreEqual(item.Integer, result.Integer);
+        Assert.AreEqual(item.Amount, result.Amount);
+    }
+
+    [TestMethod]
+    public void RoundTrip_NullableFieldsDistinguishBlankFromZero()
+    {
+        var converter = new FixedWidthConverter();
+
+        var empty = converter.Convert(new NullableFields());
+        var zero = converter.Convert(new NullableFields { Count = 0 });
+
+        Assert.AreEqual(new string(' ', 13), empty);
+        Assert.AreEqual("00000" + new string(' ', 8), zero);
+        Assert.IsNull(converter.Parse<NullableFields>(empty).Count);
+        Assert.IsNull(converter.Parse<NullableFields>(empty).Date);
+        Assert.AreEqual(0, converter.Parse<NullableFields>(zero).Count);
+    }
+
     [TestMethod]
     public void Convert_WithMultiplePeople_ReturnsExpectedFixedWidthStrings()
     {

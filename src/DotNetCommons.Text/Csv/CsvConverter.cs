@@ -113,8 +113,8 @@ public class CsvConverter<T>
         if (value == null)
             return string.Empty;
 
-        return field.HasFormat && value is IFormattable formattable
-            ? formattable.ToString(field.Format, Culture)
+        return value is IFormattable formattable
+            ? formattable.ToString(field.HasFormat ? field.Format : null, Culture)
             : value.ToString() ?? string.Empty;
     }
 
@@ -192,14 +192,15 @@ public class CsvConverter<T>
     {
         var fields = ParseFields(data);
 
-        _readProperties = [];
+        var properties = new List<FieldDefinition>(fields.Count);
         foreach (var field in fields)
         {
             if (!PropertyMap.TryGetValue(field, out var propertyInfo))
                 throw new InvalidOperationException($"Header field '{field}' does not match any property with CsvFieldAttribute.");
 
-            _readProperties.Add(propertyInfo);
+            properties.Add(propertyInfo);
         }
+        _readProperties = properties;
     }
 
     private List<string> ParseFields(string data)
@@ -231,6 +232,9 @@ public class CsvConverter<T>
                 _field.Append(c);
         }
 
+        if (inQuotes)
+            throw new FormatException("CSV record contains an unterminated quoted field.");
+
         _fields.Add(_field.ToString());
         return _fields;
     }
@@ -252,7 +256,7 @@ public class CsvConverter<T>
     {
         for(;;)
         {
-            var line = await reader.ReadLineAsync(ct);
+            var line = await ReadRecord(reader, allowHeaderComments: true, ct);
             if (line == null)
                 break;
 
@@ -269,8 +273,43 @@ public class CsvConverter<T>
 
     public async Task<T?> ReadOne(StreamReader reader, CancellationToken ct = default)
     {
-        var line = await reader.ReadLineAsync(ct);
+        var line = await ReadRecord(reader, allowHeaderComments: false, ct);
         return line == null ? null : Parse(line);
+    }
+
+    private async Task<string?> ReadRecord(StreamReader reader, bool allowHeaderComments, CancellationToken ct)
+    {
+        var record = new StringBuilder();
+        var buffer = new char[1];
+        var inQuotes = false;
+        var atHeaderStart = allowHeaderComments && CommentCharacter.HasValue;
+        var isComment = false;
+
+        // Read exactly one record. Buffered reads beyond its end would change the caller's reader position.
+        while (await reader.ReadAsync(buffer.AsMemory(), ct) != 0)
+        {
+            var c = buffer[0];
+            if (!inQuotes && (c is '\r' or '\n'))
+            {
+                if (c == '\r' && reader.Peek() == '\n')
+                    await reader.ReadAsync(buffer.AsMemory(), ct);
+                return record.ToString();
+            }
+
+            if (atHeaderStart && !char.IsWhiteSpace(c))
+            {
+                isComment = c == CommentCharacter;
+                atHeaderStart = false;
+            }
+
+            // Doubled quotes toggle twice, so they leave the record boundary unchanged.
+            if (!isComment && c == QuoteCharacter)
+                inQuotes = !inQuotes;
+
+            record.Append(c);
+        }
+
+        return record.Length == 0 ? null : record.ToString();
     }
 
     public async Task Write(StreamWriter writer, IEnumerable<T> items, CancellationToken ct = default)
