@@ -22,6 +22,8 @@ what belongs here.
   moved from `DotNetCommons.Sys` to `DotNetCommons.Commands`, `ScreenMenu`/`SetConsoleColor` to `DotNetCommons.IO`,
   and clock jobs to `DotNetCommons.ClockJobs`.
 - Logging stays in this package (owner's decision). It's used widely and plays well alongside other providers.
+- 2026-12-18: `ClockJobRunner` owns dispatch and shutdown. Generic Host integration lives in the application
+  so callers keep the same scheduling API across changes to hosting internals.
 - `RootNamespace` is `DotNetCommons`, and no `DotNetCommons.Console` namespace may exist (see AGENTS.md).
 
 ## Constraints and traps
@@ -30,12 +32,15 @@ what belongs here.
   `CommandActionRegistry` uses by default (swappable via `ICommandLineParser`).
 - `Sys/Spawn` owns process lifetime and redirected streams. Use its async/cancellation paths for long-running processes.
 - `CtrlBreak` is process-global static state.
+- `ClockJobRunner` uses local calendar windows and skips missed windows. A backward clock change resets the
+  starting window so jobs resume at the next local boundary, even when that boundary was previously executed.
 
 ## Testing
 
 `test/DotNetCommonTests.Console`. Test namespaces are `DotNetCommonTests.Console.*`, which shadows `System.Console`
 inside the test project, so **write `System.Console` explicitly in tests**. Spawn tests start real processes and must
-clean them up. Not covered: the logging formatter, `ProgressBar`, `ScreenMenu`, `CtrlBreak`, `ClockJobRunner`.
+clean them up. Clock job tests control scheduling and timeout timers without sleeping. Not covered: the logging
+formatter, `ProgressBar`, `ScreenMenu`, `CtrlBreak`.
 
 ## Open questions
 

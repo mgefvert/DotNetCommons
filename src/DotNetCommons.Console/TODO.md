@@ -16,7 +16,7 @@ is console-related:
 | Logging formatter | `Logging/*` | Keep (decided). Clean up per §2. |
 | Console UI | `IO/ScreenMenu`, `IO/SetConsoleColor`, `IO/ProgressBar`, `Sys/CtrlBreak`, `ConsoleExtensions.HasConsole` | Keep. |
 | Process spawning | `Sys/Spawn` | Not console-specific and BCL-only. **Consider moving back to core.** |
-| Clock jobs | `ClockJobs/*` | Not console-specific; it's a hosting/scheduling concern. Consider reworking as an `IHostedService`/`BackgroundService` and moving it to wherever hosting helpers end up (or dropping it in favour of `Microsoft.Extensions.Hosting` + `PeriodicTimer`). |
+| Clock jobs | `ClockJobs/*` | Revisit package placement if a hosting package is introduced. Preserve the scheduling API and namespace. |
 
 ## 2. Logging (`CommonLogging`, `CommonLoggingFormatter`, `CommonLoggingOptions`)
 
@@ -59,16 +59,11 @@ root `DotNetCommons` for `_Extensions/`. Remaining:
 
 - `_Extensions/CommonConsoleExtensions.cs` contains `ConsoleExtensions`, which isn't an extension class. It's one
   static `HasConsole` property. Rename the file, or move `HasConsole` into the console-UI namespace.
-- `ClockJobRunner.Dispose()` blocks on `StopAll()` (sync-over-async). Implement `IAsyncDisposable`.
-- `ClockJobRunnerItem` uses `DateTime.Now` throughout. Inject `TimeProvider` (core already has `FakeTimeProvider`).
-- `ClockJobRunner` polls every 5 seconds with a `Timer`. `PeriodicTimer` plus computing the next due time would be
-  simpler and cheaper.
 - `Spawn` has a `Thread.Sleep(10)` polling loop (line ~249). Check whether it can await process exit/stream completion instead.
 - `CommandActionRegistry` is 766 lines. It handles discovery, routing, parsing, scheduling, hooks and help. Consider
   splitting route resolution and help rendering out.
 - `CtrlBreak` is static global state (`ManualResetEvent`, single hook). Fine for CLIs, but it should be documented as such.
-- Test coverage: `Commands/` (including the parser) and `Spawn` are covered. Logging, `ProgressBar`, `ScreenMenu`,
-  `CtrlBreak` and `ClockJobRunner` are not.
+- Test coverage gaps include logging, `ProgressBar`, `ScreenMenu`, and `CtrlBreak`.
 
 ## 5. Dependencies
 

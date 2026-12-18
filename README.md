@@ -52,6 +52,46 @@ dotnet add package DotNetCommons
 dotnet add package DotNetCommons.Text
 ```
 
+### Clock jobs in a Generic Host
+
+Register one `ClockJobRunner` and let an application-owned hosted service enable automatic checks and await shutdown.
+Register jobs on the runner before enabling the scheduler. The host's shutdown token bounds the adapter's wait.
+The runner passes a separate cooperative cancellation token to each active job.
+
+```csharp
+using DotNetCommons.ClockJobs;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.AddSingleton(services =>
+{
+    var runner = new ClockJobRunner(services.GetRequiredService<ILogger<ClockJobRunner>>(), services,
+        services.GetService<TimeProvider>() ?? TimeProvider.System)
+    {
+        SchedulerEnabled = false
+    };
+
+    // Register jobs here with runner.AddJob(...).
+    return runner;
+});
+builder.Services.AddHostedService<ClockJobHostedService>();
+await builder.Build().RunAsync();
+
+sealed class ClockJobHostedService(ClockJobRunner runner) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        runner.SchedulerEnabled = true;
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => runner.StopAll(cancellationToken);
+}
+```
+
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

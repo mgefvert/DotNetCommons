@@ -30,123 +30,97 @@ public record JobContext
     public CancellationToken CancellationToken { get; init; }
 }
 
-/// Represents an individual job definition within the ClockJobRunner, encapsulating
-/// the job's execution details, its schedule, and its current state.
 internal class ClockJobRunnerItem
 {
-    private readonly Func<JobContext, Task>? _jobAction;
+    private readonly Func<JobContext, Task>? _action;
     private readonly Type? _jobType;
+    private readonly TimeSpan? _interval;
+    private DateTime? _lastWindow;
 
-    private CancellationTokenSource? _cancellationTokenSource;
-
-    public Task? RunningTask { get; private set; }
     public string Name { get; }
-    public ClockSchedule Schedule { get; }
-    public DateTime LastRun { get; private set; }
+    public bool IsContinuous => _interval is null;
 
-    public ClockJobRunnerItem(string name, Func<JobContext, Task> jobAction, ClockSchedule schedule, bool runImmediately)
+    // The runner updates execution state under its lock.
+    public CancellationTokenSource? Cancellation { get; set; }
+    public Task? CancellationTask { get; set; }
+    public Task? RunningTask { get; set; }
+
+    public ClockJobRunnerItem(string name, Func<JobContext, Task>? action, Type? jobType, TimeSpan? interval,
+        DateTime? initialTime)
     {
-        _jobAction = jobAction;
-        Name       = name;
-        Schedule   = schedule;
-        LastRun    = runImmediately ? DateTime.MinValue : DateTime.Now;
+        Name = name;
+        _action = action;
+        _jobType = jobType;
+        _interval = interval;
+        if (interval is { } windowSize)
+            _lastWindow = initialTime?.Truncate(windowSize.Ticks);
     }
 
-    public ClockJobRunnerItem(string name, Type jobType, ClockSchedule schedule, bool runImmediately)
+    public void RebaseWindow(DateTime now)
     {
-        _jobType   = jobType;
-        Name       = name;
-        Schedule   = schedule;
-        LastRun    = runImmediately ? DateTime.MinValue : DateTime.Now;
+        if (_lastWindow is not null && _interval is { } interval)
+            _lastWindow = now.Truncate(interval.Ticks);
     }
 
-    /// Determines whether the job is currently running or not; not running means either never started or run to completion or failure.
-    public bool IsRunning()
+    public bool TryMarkStarted(DateTime now)
     {
-        lock (this)
-            return RunningTask is { IsCompleted: false };
-    }
+        if (_interval is not { } interval)
+            return true;
 
-    /// Determines whether the job should initiate execution based on its schedule and current state.
-    public bool ShouldStart()
-    {
-        var resolution = Schedule switch
-        {
-            ClockSchedule.Daily          => TimeSpan.TicksPerDay,
-            ClockSchedule.EveryHour      => TimeSpan.TicksPerHour,
-            ClockSchedule.Every15Minutes => TimeSpan.TicksPerMinute * 15,
-            ClockSchedule.Every5Minutes  => TimeSpan.TicksPerMinute * 5,
-            ClockSchedule.EveryMinute    => TimeSpan.TicksPerMinute,
-            ClockSchedule.Continuously   => 1,
-            _                            => TimeSpan.TicksPerDay
-        };
-
-        return !IsRunning() && DateTime.Now.Truncate(resolution) != LastRun.Truncate(resolution);
-    }
-
-    /// <summary>
-    /// Attempts to start the execution of the job if it is not already running. Initializes cancellation tokens, begins execution
-    /// of the job on a separate task, and returns true if the job was successfully started.
-    /// </summary>
-    /// <param name="logger">An instance of <see cref="ILogger"/> used for logging events during job execution.</param>
-    /// <param name="services">An instance of <see cref="IServiceProvider"/> that provides the required dependencies for the job.</param>
-    /// <returns>Returns true if the job was successfully started; otherwise, returns false if the job is already running.</returns>
-    public bool Start(ILogger<ClockJobRunner> logger, IServiceProvider services)
-    {
-        if (IsRunning())
+        var window = now.Truncate(interval.Ticks);
+        if (window <= _lastWindow)
             return false;
 
-        lock (this)
-        {
-            _cancellationTokenSource = new CancellationTokenSource();
-            RunningTask = Task.Run(() => TaskRunner(logger, services));
-            return true;
-        }
+        _lastWindow = window;
+        return true;
     }
 
-    /// Stops the currently executing job if it is running, by canceling its associated cancellation token
-    /// and waiting for the job to complete its execution.
-    public Task Stop()
+    public async Task Execute(ILogger<ClockJobRunner> logger, IServiceProvider services, TimeProvider timeProvider,
+        CancellationToken cancellationToken)
     {
-        if (!IsRunning())
-            return Task.CompletedTask;
-
-        _cancellationTokenSource!.Cancel();
-        return RunningTask!.WaitAsync(Timeout.InfiniteTimeSpan);
-    }
-
-    /// Executes the specified job logic in an asynchronous task and handles logging, lifecycle, and exception management for
-    /// the job execution. Updates the job's last run time and captures its runtime duration.
-    private async Task TaskRunner(ILogger<ClockJobRunner> logger, IServiceProvider services)
-    {
-        LastRun = DateTime.Now;
-        var t0  = DateTime.UtcNow;
-        logger.LogDebug("Starting job {name}", Name);
+        var start = timeProvider.GetTimestamp();
         try
         {
-            await using var scope = services.CreateAsyncScope();
+            cancellationToken.ThrowIfCancellationRequested();
+            logger.LogDebug("Starting job {Name}", Name);
+            await ExecuteInScope(logger, services, cancellationToken).ConfigureAwait(false);
+            logger.LogDebug("Job {Name} finished in {Elapsed}", Name, timeProvider.GetElapsedTime(start));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            logger.LogDebug("Job {Name} canceled after {Elapsed}", Name, timeProvider.GetElapsedTime(start));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Exception occurred in job {Name}", Name);
+        }
+    }
 
-            var context = new JobContext(Name, scope.ServiceProvider, logger, _cancellationTokenSource!.Token);
-
-            if (_jobAction != null)
-                await _jobAction(context);
-            else if (_jobType != null)
+    private async Task ExecuteInScope(ILogger<ClockJobRunner> logger, IServiceProvider services,
+        CancellationToken cancellationToken)
+    {
+        var scope = services.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var context = new JobContext(Name, scope.ServiceProvider, logger, cancellationToken);
+            if (_action is not null)
             {
-                if (ActivatorUtilities.CreateInstance(scope.ServiceProvider, _jobType) is IClockJob job)
-                    await job.Run(context);
-                else
-                    logger.LogError("Unable to start job {name}; created type {type} is not an IClockJob", Name, _jobType);
+                await _action(context).ConfigureAwait(false);
+                return;
             }
 
-            logger.LogDebug("Job {name} finished in {time}", Name, DateTime.UtcNow - t0);
-        }
-        catch (TaskCanceledException)
-        {
-            logger.LogWarning("Job {name} canceled after {time}", Name, DateTime.UtcNow - t0);
-        }
-        catch (Exception e)
-        {
-            logger.LogError(e, "Exception occured in job {name}", Name);
+            var job = (IClockJob)ActivatorUtilities.CreateInstance(scope.ServiceProvider, _jobType!);
+            try
+            {
+                await job.Run(context).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (job is IAsyncDisposable asyncDisposable)
+                    await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+                else if (job is IDisposable disposable)
+                    disposable.Dispose();
+            }
         }
     }
 }
