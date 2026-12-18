@@ -22,6 +22,7 @@ The API is broad and widely consumed. Before adding a helper, grep for an existi
 - 2026-12-07: `Net/VCard` and `Net/CookieContainerIO` removed. `IO/FortuneCookieReader` moved to
   `DotNetCommons.Text` (`DotNetCommons.Text.Misc`).
 - `DrawList<T>` was replaced by `CommonCollectionExtensions.RandomOrder()`.
+- 2026-12-18: `CircularBuffer<T>` keeps throwing on overflow by default for compatibility. Overwriting the oldest item is opt-in.
 
 ## Constraints and traps
 

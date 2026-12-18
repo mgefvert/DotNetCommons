@@ -1,6 +1,24 @@
 ﻿// ReSharper disable UnusedMember.Global
 
+using System.Runtime.CompilerServices;
+
 namespace DotNetCommons.Collections;
+
+/// <summary>
+/// Specifies how a circular buffer handles a write at capacity.
+/// </summary>
+public enum OverflowPolicy
+{
+    /// <summary>
+    /// Reject the write with a <see cref="CircularBufferFullException"/>.
+    /// </summary>
+    Throw,
+
+    /// <summary>
+    /// Replace the oldest item with the new item.
+    /// </summary>
+    OverwriteOldest
+}
 
 public class CircularBufferFullException : Exception
 {
@@ -17,13 +35,15 @@ public class CircularBufferEmptyException : Exception
 }
 
 /// <summary>
-/// A fixed size circular buffer (reminiscent of a UART-16550 input buffer).
+/// A fixed-size FIFO buffer.
 /// </summary>
+/// <remarks>Concurrent access requires external synchronization.</remarks>
 public class CircularBuffer<T>
 {
     private readonly T[] _items;
     private int _readPosition;
     private int _writePosition;
+    private int _version;
 
     /// <summary>
     /// Any items available in the buffer?
@@ -40,12 +60,20 @@ public class CircularBuffer<T>
     /// </summary>
     public int Size => _items.Length;
 
-    public CircularBuffer(int size)
+    /// <summary>
+    /// The behavior when writing to a full buffer.
+    /// </summary>
+    public OverflowPolicy OverflowPolicy { get; }
+
+    public CircularBuffer(int size, OverflowPolicy overflowPolicy = OverflowPolicy.Throw)
     {
         if (size < 1)
             throw new ArgumentOutOfRangeException(nameof(size));
+        if (overflowPolicy is not (OverflowPolicy.Throw or OverflowPolicy.OverwriteOldest))
+            throw new ArgumentOutOfRangeException(nameof(overflowPolicy));
 
         _items = new T[size];
+        OverflowPolicy = overflowPolicy;
     }
 
     private void Advance(ref int position)
@@ -61,20 +89,23 @@ public class CircularBuffer<T>
             throw new CircularBufferEmptyException();
     }
 
-    private void AssertNotFull()
-    {
-        if (Full)
-            throw new CircularBufferFullException();
-    }
-
     /// <summary>
     /// Clear the buffer.
     /// </summary>
     public void Clear()
     {
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+        {
+            var count = Count;
+            var firstSegmentLength = Math.Min(count, Size - _readPosition);
+            Array.Clear(_items, _readPosition, firstSegmentLength);
+            Array.Clear(_items, 0, count - firstSegmentLength);
+        }
+
         _writePosition = 0;
         _readPosition = 0;
         Full = false;
+        _version++;
     }
 
     /// <summary>
@@ -82,7 +113,7 @@ public class CircularBuffer<T>
     /// </summary>
     public bool Contains(T result)
     {
-        return Values().Any(v => v != null && v.Equals(result));
+        return Values().Contains(result, EqualityComparer<T>.Default);
     }
 
     /// <summary>
@@ -141,40 +172,59 @@ public class CircularBuffer<T>
         AssertNotEmpty();
 
         var result = _items[_readPosition];
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+            _items[_readPosition] = default!;
 
         Advance(ref _readPosition);
         Full = false;
+        _version++;
 
         return result;
     }
 
     /// <summary>
-    /// Enumerate the values in the buffer non-destructively.
+    /// Enumerate the values in the buffer from oldest to newest.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The buffer changed after enumeration began.
+    /// </exception>
     public IEnumerable<T> Values()
     {
         if (Empty)
             yield break;
 
+        var version = _version;
         var current = _readPosition;
         do
         {
             yield return _items[current];
+            if (version != _version)
+                throw new InvalidOperationException("The circular buffer changed during enumeration.");
+
             Advance(ref current);
         } while (current != _writePosition);
     }
 
     /// <summary>
-    /// Write an item to the buffer, or throw a <see cref="CircularBufferFullException"/> if
-    /// the buffer is full.
+    /// Write an item to the buffer using the configured overflow policy.
     /// </summary>
+    /// <exception cref="CircularBufferFullException">
+    /// The buffer is full and the policy is <see cref="OverflowPolicy.Throw"/>.
+    /// </exception>
     public void Write(T value)
     {
-        AssertNotFull();
+        if (Full)
+        {
+            if (OverflowPolicy == OverflowPolicy.Throw)
+                throw new CircularBufferFullException();
+
+            Advance(ref _readPosition);
+        }
 
         _items[_writePosition] = value;
 
         Advance(ref _writePosition);
         Full = _writePosition == _readPosition;
+        _version++;
     }
 }

@@ -74,11 +74,141 @@ public class CircularBufferTest
     public void TestOverflow()
     {
         var buffer = new CircularBuffer<int>(4);
+        Assert.AreEqual(OverflowPolicy.Throw, buffer.OverflowPolicy);
         buffer.Write(10);
         buffer.Write(20);
         buffer.Write(30);
         buffer.Write(40);
+
+        using var values = buffer.Values().GetEnumerator();
+        Assert.IsTrue(values.MoveNext());
         Assert.ThrowsExactly<CircularBufferFullException>(() => buffer.Write(50));
+        Assert.IsTrue(values.MoveNext());
+        Assert.AreEqual(20, values.Current);
+        Assert.IsTrue(buffer.Full);
+        CollectionAssert.AreEqual(new[] { 10, 20, 30, 40 }, buffer.Values().ToArray());
+    }
+
+    [TestMethod]
+    public void OverwriteOldestKeepsMostRecentValuesInFifoOrder()
+    {
+        var buffer = new CircularBuffer<int>(3, OverflowPolicy.OverwriteOldest);
+        Assert.AreEqual(OverflowPolicy.OverwriteOldest, buffer.OverflowPolicy);
+
+        for (var value = 1; value <= 8; value++)
+            buffer.Write(value);
+
+        Assert.IsTrue(buffer.Full);
+        Assert.AreEqual(3, buffer.Count);
+        Assert.AreEqual(6, buffer.First);
+        Assert.AreEqual(8, buffer.Last);
+        CollectionAssert.AreEqual(new[] { 6, 7, 8 }, buffer.Values().ToArray());
+
+        Assert.AreEqual(6, buffer.Read());
+        buffer.Write(9);
+        CollectionAssert.AreEqual(new[] { 7, 8, 9 }, buffer.Values().ToArray());
+        Assert.AreEqual(7, buffer.Read());
+        Assert.AreEqual(8, buffer.Read());
+        Assert.AreEqual(9, buffer.Read());
+        Assert.IsTrue(buffer.Empty);
+    }
+
+    [TestMethod]
+    public void OverwriteOldestWorksAtCapacityOne()
+    {
+        var buffer = new CircularBuffer<string>(1, OverflowPolicy.OverwriteOldest);
+        buffer.Write("old");
+        buffer.Write("new");
+
+        Assert.IsTrue(buffer.Full);
+        Assert.AreEqual(1, buffer.Count);
+        Assert.AreEqual("new", buffer.First);
+        Assert.AreEqual("new", buffer.Last);
+        CollectionAssert.AreEqual(new[] { "new" }, buffer.Values().ToArray());
+        Assert.AreEqual("new", buffer.Read());
+        Assert.IsTrue(buffer.Empty);
+    }
+
+    [TestMethod]
+    public void ConstructorRejectsUndefinedOverflowPolicy()
+    {
+        var exception = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => new CircularBuffer<int>(1, (OverflowPolicy)99));
+        Assert.AreEqual("overflowPolicy", exception.ParamName);
+    }
+
+    [TestMethod]
+    public void ContainsFindsStoredNull()
+    {
+        var buffer = new CircularBuffer<string?>(2);
+        buffer.Write("value");
+        Assert.IsFalse(buffer.Contains(null));
+
+        buffer.Write(null);
+        Assert.IsTrue(buffer.Contains(null));
+
+        buffer.Read();
+        Assert.IsNull(buffer.Read());
+        buffer.Write("next");
+        Assert.IsFalse(buffer.Contains(null));
+    }
+
+    [TestMethod]
+    public void ClearEmptiesWrappedBufferAndAllowsReuse()
+    {
+        var buffer = new CircularBuffer<string>(2, OverflowPolicy.OverwriteOldest);
+        buffer.Write("first");
+        buffer.Write("second");
+        buffer.Write("third");
+        buffer.Clear();
+
+        Assert.IsTrue(buffer.Empty);
+        Assert.IsFalse(buffer.Full);
+        Assert.AreEqual(0, buffer.Count);
+        Assert.IsFalse(buffer.Values().Any());
+        buffer.Write("next");
+        Assert.AreEqual("next", buffer.Read());
+    }
+
+    [TestMethod]
+    public void ReadInvalidatesActiveEnumerationAfterLastValue()
+    {
+        var buffer = new CircularBuffer<int>(2);
+        buffer.Write(1);
+
+        using var values = buffer.Values().GetEnumerator();
+        Assert.IsTrue(values.MoveNext());
+
+        buffer.Read();
+        Assert.ThrowsExactly<InvalidOperationException>(() => values.MoveNext());
+    }
+
+    [TestMethod]
+    public void OverwriteInvalidatesActiveEnumeration()
+    {
+        var buffer = new CircularBuffer<int>(2, OverflowPolicy.OverwriteOldest);
+        buffer.Write(1);
+        buffer.Write(2);
+
+        using var values = buffer.Values().GetEnumerator();
+        Assert.IsTrue(values.MoveNext());
+
+        buffer.Write(3);
+        Assert.ThrowsExactly<InvalidOperationException>(() => values.MoveNext());
+    }
+
+    [TestMethod]
+    public void ClearInvalidatesActiveEnumeration()
+    {
+        var buffer = new CircularBuffer<int>(3);
+        buffer.Write(1);
+        buffer.Write(2);
+
+        using var values = buffer.Values().GetEnumerator();
+        Assert.IsTrue(values.MoveNext());
+
+        buffer.Clear();
+        Assert.ThrowsExactly<InvalidOperationException>(() => values.MoveNext());
     }
 
     [TestMethod]
